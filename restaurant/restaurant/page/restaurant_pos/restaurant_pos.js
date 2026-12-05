@@ -528,12 +528,29 @@ class LeafRestaurantPOS {
             }
         });
 
-        // Match ERPNext Sales Invoice taxes_and_totals: round once per accumulated tax rate.
-        const roundedSubtotal = this.roundMoney(subtotal);
-        const roundedTaxed15 = this.roundMoney(taxed15);
-        const roundedTaxed18 = this.roundMoney(taxed18);
-        const isv15 = this.roundMoney(roundedTaxed15 * 0.15);
-        const isv18 = this.roundMoney(roundedTaxed18 * 0.18);
+        // Preview only: the server recomputes these totals with the same native rule.
+        const pricesIncludeTax = Boolean(Number(this.getRposConfig().taxes_included_in_price || 0));
+        let roundedTaxed15;
+        let roundedTaxed18;
+        let isv15;
+        let isv18;
+        let fiscalTotal;
+        if (pricesIncludeTax) {
+            // Tax-inclusive prices: split the net base out of the price; ISV is not added again.
+            roundedTaxed15 = this.roundMoney(taxed15 / 1.15);
+            roundedTaxed18 = this.roundMoney(taxed18 / 1.18);
+            isv15 = this.roundMoney((taxed15 / 1.15) * 0.15);
+            isv18 = this.roundMoney((taxed18 / 1.18) * 0.18);
+            fiscalTotal = this.roundMoney(taxed15 + taxed18 + exempt);
+        } else {
+            // Match ERPNext Sales Invoice taxes_and_totals: round once per accumulated tax rate.
+            roundedTaxed15 = this.roundMoney(taxed15);
+            roundedTaxed18 = this.roundMoney(taxed18);
+            isv15 = this.roundMoney(roundedTaxed15 * 0.15);
+            isv18 = this.roundMoney(roundedTaxed18 * 0.18);
+            fiscalTotal = null;
+        }
+        const roundedSubtotal = this.roundMoney(roundedTaxed15 + roundedTaxed18 + this.roundMoney(exempt));
 
         this.currentOrder.subtotal = roundedSubtotal;
         this.currentOrder.taxed_amount_15 = roundedTaxed15;
@@ -549,9 +566,11 @@ class LeafRestaurantPOS {
         } else {
             this.currentOrder.tip_amount = Math.max(0, this.roundMoney(this.currentOrder.tip_amount || 0));
         }
-        this.currentOrder.grand_total = this.roundMoney(
-            this.currentOrder.subtotal + this.currentOrder.tax_amount + this.currentOrder.tip_amount
-        );
+        // Total collected = fiscal invoice total + voluntary tip (the tip is not part of the invoice).
+        const invoiceTotal = fiscalTotal === null
+            ? this.roundMoney(this.currentOrder.subtotal + this.currentOrder.tax_amount)
+            : fiscalTotal;
+        this.currentOrder.grand_total = this.roundMoney(invoiceTotal + this.currentOrder.tip_amount);
     }
 
     brandLeafLogoHtml() {
@@ -1851,7 +1870,7 @@ class LeafRestaurantPOS {
                 this.showInvoiceReceiptModal(
                     {
                         name: invName,
-                        print_format: this.getActivePosProfileObj().print_format || "Ticket",
+                        print_format: this.getActivePosProfileObj().print_format || "Ticket Restaurant",
                     },
                     ord
                 );
@@ -3554,6 +3573,20 @@ class LeafRestaurantPOS {
         this.render();
     }
 
+    paymentLinesTotal(st) {
+        return this.roundMoney((st?.payments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0));
+    }
+
+    paymentScreenRemaining(st) {
+        // Still due after the gift certificate and the partial payments already added (mixed payment).
+        return Math.max(0, this.roundMoney(this.getCheckoutPreviewTotal(st) - (st.giftCardAmount || 0) - this.paymentLinesTotal(st)));
+    }
+
+    isCashMode(mop) {
+        const row = (this.bootstrap?.modes_of_payment || []).find(m => m.name === mop);
+        return row?.type ? row.type === "Cash" : String(mop || "").toLowerCase().includes("efectivo");
+    }
+
     renderPaymentScreenView() {
         const st = this.paymentScreenState;
         if (!st) return "";
@@ -3613,7 +3646,9 @@ class LeafRestaurantPOS {
         const cfg = this.getRposConfig();
         this.recalculateLocalTotals();
         const grand = this.getCheckoutPreviewTotal(st);
-        const remaining = Math.max(0, this.roundMoney(grand - (st.giftCardAmount || 0)));
+        const paidLines = st.payments || [];
+        const paidSum = this.paymentLinesTotal(st);
+        const remaining = this.paymentScreenRemaining(st);
         const tenderedNum = st.tenderedBuffer ? Number(st.tenderedBuffer) : remaining;
         const change = st.giftCardCode ? 0 : Math.max(0, this.roundMoney(tenderedNum - remaining));
         const [intPart, decPart] = grand.toFixed(2).split(".");
@@ -3659,6 +3694,22 @@ class LeafRestaurantPOS {
                                 <span>${this.formatMoney(change)}</span>
                             </div>
                         ` : ""}
+                        ${paidLines.length ? `
+                            <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px;">
+                                ${paidLines.map((p, idx) => `
+                                    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;font-weight:700;color:#1e293b;">
+                                        <span>${mopIcon(p.mode_of_payment)}</span>
+                                        <span style="flex:1;">${this.escape(p.label || p.mode_of_payment)}</span>
+                                        <span>${this.formatMoney(p.amount)}</span>
+                                        <button type="button" data-action="pay-screen-remove-line" data-index="${idx}" title="Quitar este pago" style="border:0;background:transparent;color:#dc2626;font-size:15px;font-weight:800;cursor:pointer;padding:0 4px;">✕</button>
+                                    </div>
+                                `).join("")}
+                                <div style="padding:8px 12px;background:${remaining > 0 ? "#fff7ed" : "#f0fdf4"};border:1px solid ${remaining > 0 ? "#fed7aa" : "#86efac"};border-radius:7px;display:flex;justify-content:space-between;font-size:13.5px;font-weight:800;color:${remaining > 0 ? "#9a3412" : "#166534"};">
+                                    <span>${remaining > 0 ? "Pendiente por cobrar:" : "Total cubierto"}</span>
+                                    <span>${this.formatMoney(remaining)}</span>
+                                </div>
+                            </div>
+                        ` : ""}
                         ${st.globalDiscountPct > 0 ? `<div style="padding:6px 10px;background:#effbe9;border:1px solid #a4ce87;border-radius:6px;font-size:12px;font-weight:700;color:#2f8500;">Descuento global: ${st.globalDiscountPct}%</div>` : ""}
                         ${st.couponCode ? `<div style="padding:6px 10px;background:#effbe9;border:1px solid #a4ce87;border-radius:6px;font-size:12px;font-weight:700;color:#2f8500;">Cupón: ${this.escape(st.couponCode)}</div>` : ""}
                         ${st.giftCardCode ? `<div style="padding:6px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:12px;font-weight:700;color:#002456;">Certificado: ${this.escape(st.giftCardMaskedCode)} (${this.formatMoney(st.giftCardAmount)})</div>` : ""}
@@ -3687,6 +3738,11 @@ class LeafRestaurantPOS {
                             </div>
                         ` : ""}
 
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#ffffff;border:2px solid ${st.tenderedBuffer ? "#2F8500" : "#cbd5e1"};border-radius:8px;">
+                            <span style="font-size:12.5px;font-weight:700;color:#475569;">Monto con ${this.escape(st.selectedLabel || st.selectedMop || "Efectivo")}</span>
+                            <span style="font-size:22px;font-weight:800;color:${st.tenderedBuffer ? "#1e293b" : "#94a3b8"};">${this.formatMoney(tenderedNum)}</span>
+                        </div>
+                        <div style="font-size:11.5px;color:#64748b;">${st.tenderedBuffer ? "Escribe con el teclado. ⌫ borra el último número." : "Escribe el monto con el teclado. Si no escribes nada, se cobra el saldo pendiente."}</div>
                         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
                             ${["1", "2", "3"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-key="${k}" style="height:48px;">${k}</button>`).join("")}
                             <button type="button" class="rpos-key" data-action="pay-screen-add" data-add="10" style="height:48px;background:#bbf7d0;color:#14532d;font-weight:800;">+10</button>
@@ -3700,12 +3756,15 @@ class LeafRestaurantPOS {
                             <button type="button" class="rpos-key is-back" data-action="pay-screen-key" data-key="BACK" style="height:48px;">⌫</button>
                         </div>
 
+                        <button type="button" data-action="pay-screen-add-line" ${remaining > 0 ? "" : "disabled"} style="height:44px;margin-top:4px;justify-content:center;font-weight:700;font-size:13.5px;background:#ffffff;border:1.5px solid #002456;color:#002456;border-radius:7px;cursor:${remaining > 0 ? "pointer" : "not-allowed"};opacity:${remaining > 0 ? 1 : 0.5};">
+                            ＋ Agregar pago con ${this.escape(st.selectedLabel || st.selectedMop || "Efectivo")}
+                        </button>
                         <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;margin-top:4px;">
                             <button type="button" data-action="pay-screen-back" style="height:52px;justify-content:center;font-weight:700;font-size:14px;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
                                 Regresar
                             </button>
                             <button type="button" class="rpos-btn-primary" data-action="pay-screen-validate" style="height:52px;justify-content:center;font-weight:700;font-size:14.5px;background:#2F8500;border-color:#236600;">
-                                ${this.escape(st.selectedLabel || "Efectivo")}
+                                ${paidLines.length && remaining <= 0 && !st.tenderedBuffer ? "Confirmar pago" : this.escape(st.selectedLabel || "Efectivo")}
                             </button>
                         </div>
                     </div>
@@ -3715,6 +3774,11 @@ class LeafRestaurantPOS {
                     <div style="font-size:96px;font-weight:800;line-height:1;color:#1e293b;letter-spacing:-2px;">
                         <span style="font-size:58px;color:#64748b;margin-right:6px;">L</span><span>${this.escape(intPart)}</span><span style="color:#64748b;">,${this.escape(decPart)}</span>
                     </div>
+                    ${paidLines.length ? `
+                        <div style="margin-top:16px;font-size:20px;font-weight:700;color:#475569;">
+                            Pagado ${this.formatMoney(paidSum)} · <span style="color:${remaining > 0 ? "#c2410c" : "#2F8500"};">Pendiente ${this.formatMoney(remaining)}</span>
+                        </div>
+                    ` : ""}
                 </div>
             </div>
         `;
@@ -3753,8 +3817,40 @@ class LeafRestaurantPOS {
         }
         if (action === "pay-screen-add") {
             const addVal = Number(el.dataset.add || 0);
-            const curVal = st.tenderedBuffer ? Number(st.tenderedBuffer) : Math.max(0, this.getCheckoutPreviewTotal(st) - (st.giftCardAmount || 0));
+            const curVal = st.tenderedBuffer ? Number(st.tenderedBuffer) : this.paymentScreenRemaining(st);
             st.tenderedBuffer = (curVal + addVal).toFixed(2);
+            this.render();
+            return;
+        }
+        if (action === "pay-screen-add-line") {
+            const remaining = this.paymentScreenRemaining(st);
+            const amount = this.roundMoney(st.tenderedBuffer ? Number(st.tenderedBuffer) : remaining);
+            if (remaining <= 0) {
+                frappe.msgprint("El total ya está cubierto. Presiona el botón verde para confirmar el pago.");
+                return;
+            }
+            if (!(amount > 0)) {
+                frappe.msgprint("Escribe con el teclado el monto de este pago.");
+                return;
+            }
+            if (amount > remaining) {
+                // Cash that covers the balance is the last payment: charge now and give change.
+                if (this.isCashMode(st.selectedMop)) return this.handlePaymentScreenAction("pay-screen-validate", el);
+                frappe.msgprint("Solo el efectivo puede dar cambio. Con tarjeta o transferencia cobra como máximo el saldo pendiente.");
+                return;
+            }
+            st.payments = [...(st.payments || []), {
+                mode_of_payment: st.selectedMop || "Efectivo",
+                label: st.selectedLabel || st.selectedMop || "Efectivo",
+                amount,
+            }];
+            st.tenderedBuffer = "";
+            this.render();
+            return;
+        }
+        if (action === "pay-screen-remove-line") {
+            const index = Number(el.dataset.index);
+            st.payments = (st.payments || []).filter((_payment, idx) => idx !== index);
             this.render();
             return;
         }
@@ -3825,9 +3921,14 @@ class LeafRestaurantPOS {
         }
         if (action === "pay-screen-validate") {
             this.recalculateLocalTotals();
-            const grand = this.getCheckoutPreviewTotal(st);
-            const remaining = Math.max(0, this.roundMoney(grand - (st.giftCardAmount || 0)));
+            const remaining = this.paymentScreenRemaining(st);
             const tendered = st.tenderedBuffer ? Number(st.tenderedBuffer) : remaining;
+            if (tendered > remaining && !this.isCashMode(st.selectedMop)) {
+                frappe.msgprint("Solo el efectivo puede dar cambio. Cobra con tarjeta o transferencia solo el saldo pendiente y el resto en efectivo.");
+                return;
+            }
+            const payments = (st.payments || []).map(p => ({ mode_of_payment: p.mode_of_payment, amount: p.amount }));
+            if (tendered > 0) payments.push({ mode_of_payment: st.selectedMop || "Efectivo", amount: tendered });
             const res = await this.submitCheckout({
                 order_name: this.currentOrder.name,
                 customer: this.currentOrder.customer,
@@ -3839,7 +3940,7 @@ class LeafRestaurantPOS {
                 gift_card_code: st.giftCardCode || "",
                 gift_card_amount: st.giftCardAmount || 0,
                 loyalty_points: st.loyaltyPoints || 0,
-                payments: tendered > 0 ? [{ mode_of_payment: st.selectedMop || "Efectivo", amount: tendered }] : [],
+                payments,
             });
             if (!res) return;
 
@@ -4124,7 +4225,7 @@ class LeafRestaurantPOS {
     }
 
     showInvoiceReceiptModal(invoice, order) {
-        const printFormat = invoice?.print_format || this.getActivePosProfileObj().print_format || "Ticket";
+        const printFormat = invoice?.print_format || this.getActivePosProfileObj().print_format || "Ticket Restaurant";
         const baseUrl = frappe.urllib.get_base_url();
         const previewUrl = `${baseUrl}/printview?doctype=${encodeURIComponent("Sales Invoice")}&name=${encodeURIComponent(invoice.name)}&format=${encodeURIComponent(printFormat)}&no_letterhead=1`;
         const backdrop = this.createModal(
@@ -6297,6 +6398,7 @@ class LeafRestaurantPOS {
                         <span class="rpos-arq-meta-pill">Turno: <strong>${this.escape(snapshot.pos_opening_shift)}</strong></span>
                         <span class="rpos-arq-meta-pill">Cajero: <strong>${this.escape(snapshot.cashier_name || snapshot.cashier)}</strong></span>
                         <span class="rpos-arq-meta-pill">Facturas: <strong>${Number(snapshot.invoice_count || 0)}</strong> (${this.escape(formatCurrency(snapshot.total_sales))})</span>
+                        ${Number(snapshot.total_tips || 0) > 0 ? `<span class="rpos-arq-meta-pill" title="Ventas Facturadas + Propinas Recaudadas (Pasivo) = Total Recibido en Caja / Terminal">Propinas recaudadas (pasivo): <strong>${this.escape(formatCurrency(snapshot.total_tips))}</strong></span>` : ""}
                     </div>
                     <div class="rpos-arq-type-switch" role="group" aria-label="Tipo de Arqueo">
                         <button type="button" class="rpos-arq-type-btn ${countType === "Arqueo Parcial" ? "is-active" : ""}" data-arq-type="Arqueo Parcial">Arqueo Parcial</button>
@@ -6360,8 +6462,9 @@ class LeafRestaurantPOS {
                                     <tr>
                                         <th>Método</th>
                                         <th class="num">Apertura</th>
-                                        <th class="num">Ventas</th>
-                                        ${hideExpected ? "" : '<th class="num">Esperado</th>'}
+                                        <th class="num">Ventas facturadas</th>
+                                        <th class="num" title="Propinas voluntarias recaudadas a favor del personal (pasivo). No forman parte de la factura SAR.">Propinas (pasivo)</th>
+                                        ${hideExpected ? "" : '<th class="num">Total recibido esperado</th>'}
                                         <th class="num">Contado (${this.escape(snapshot.currency || "L")})</th>
                                         ${hideExpected ? "" : '<th class="num">Diferencia</th>'}
                                     </tr>
@@ -6375,6 +6478,7 @@ class LeafRestaurantPOS {
                                             </td>
                                             <td class="num">${this.escape(formatCurrency(m.opening_amount))}</td>
                                             <td class="num">${this.escape(formatCurrency(m.sales_amount))}</td>
+                                            <td class="num">${this.escape(formatCurrency(m.tip_amount || 0))}</td>
                                             ${hideExpected ? "" : `<td class="num"><strong>${this.escape(formatCurrency(m.expected_amount))}</strong></td>`}
                                             <td class="num">
                                                 <input type="number" step="0.01" min="0"
