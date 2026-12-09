@@ -12,11 +12,21 @@ from restaurant.pos_context import _get_active_user_branch, _get_default_custome
 from restaurant.pos_settings.stations import GENERAL_STATION, _resolve_command_map
 
 
+def _default_order_name(doc):
+    """An account without a name takes its table, or the number of its native ID (ORD-00210 -> 00210)."""
+    if doc.restaurant_table:
+        table_number = frappe.db.get_value("Restaurant Table", doc.restaurant_table, "table_number")
+        return f"Mesa {table_number or doc.restaurant_table}"
+    # Frappe names the document before validate, so the ID already exists here.
+    number = cstr(doc.name).rsplit("-", 1)[-1]
+    if not number.isdigit():
+        frappe.throw(_("El nombre de la cuenta u orden es obligatorio."))
+    return number
+
+
 def validate_order(doc):
     """Validate and compute server-side totals for a Restaurant Order."""
     doc.order_name = cstr(doc.order_name).strip()
-    if not doc.order_name:
-        frappe.throw(_("El nombre de la cuenta u orden es obligatorio."))
     if len(doc.order_name) > 140:
         frappe.throw(_("El nombre de la cuenta u orden no puede superar 140 caracteres."))
 
@@ -125,6 +135,8 @@ def validate_order(doc):
             doc.branch = resolved_branch
         elif doc.get("branch"):
             doc.branch = cstr(doc.get("branch")).strip()
+    if not doc.order_name:
+        doc.order_name = _default_order_name(doc)
 
     if not doc.is_new() and not frappe.flags.get("in_restaurant_supervisor_cancel") and not frappe.flags.get("in_restaurant_order_operation"):
         before = doc.get_doc_before_save()
