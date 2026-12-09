@@ -27,7 +27,7 @@ AREA_STATUSES = ("Activa", "Inactiva")
 AREA_ICONS = ("Terraza", "Salón", "Barra", "Jardín")
 EDITABLE_FIELDS = (
     "area_name", "branch", "display_order", "capacity", "status",
-    "description", "image", "icon", "printer", "waiter",
+    "description", "image", "icon", "waiter",
     "allow_open_accounts", "color", "notes", "floor_background",
 )
 
@@ -179,8 +179,6 @@ def validate_area(doc, method=None):
         frappe.throw(_("El color de referencia debe tener el formato #22C55E."))
 
     _check_readable_link("Branch", doc.branch)
-    if doc.printer:
-        _check_readable_link("Network Printer Settings", doc.printer)
     if doc.waiter:
         waiter = _check_readable_link("Employee", doc.waiter)
         if waiter.status != "Active" or waiter.designation != "Mesero":
