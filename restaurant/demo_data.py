@@ -84,7 +84,7 @@ def _seed_records(root_group, summary):
             _ensure("Restaurant Area", {"name": area_name}, {
                 "area_name": area_name, "branch": branch_name,
                 "display_order": branch_index * len(AREAS) + area_index + 1,
-                "capacity": capacity, "status": "Activa", "visible_in_pos": 1,
+                "capacity": capacity, "status": "Activa",
                 "description": "Área ficticia para pruebas de navegación y configuración del restaurante.",
                 "icon": icon, "allow_open_accounts": 1, "color": color,
                 "notes": "Datos de demostración; no corresponden a un establecimiento real.",

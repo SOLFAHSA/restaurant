@@ -60,13 +60,16 @@ class TestRestaurantArea(FrappeTestCase):
         self.assertEqual(updated.description, "Área sin clasificación fija")
         self.assertNotIn("area_type", updated)
 
+    def test_area_no_longer_exposes_visible_in_pos(self):
+        self.assertIsNone(frappe.get_meta("Restaurant Area").get_field("visible_in_pos"))
+
     def test_invalid_values_rejected_by_native_controller(self):
         for field, value in (
             ("capacity", 0), ("capacity", 2.5), ("display_order", -1),
             ("display_order", 1.5), ("description", "a" * 501),
             ("notes", "a" * 301), ("color", "red"),
             ("status", "Unknown"),
-            ("icon", "invalid"), ("visible_in_pos", 3),
+            ("icon", "invalid"),
         ):
             with self.subTest(field=field, value=str(value)[:30]):
                 payload = self.make_payload(**{field: value})

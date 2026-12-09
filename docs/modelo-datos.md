@@ -40,7 +40,7 @@ Workspace reutilizan catálogos nativos. La ruta de la Page es
 **ANALYZED — Límite actual:** la app no implementa todavía mesas, sesiones de
 atención, pedidos gastronómicos, comandas o KDS. No tiene extensiones activas que
 relacionen restaurante con `Sales Order`, `Sales Invoice` o `Stock Entry`.
-Las opciones guardadas `visible_in_pos`, `allow_open_accounts` y `printer` son
+Las opciones guardadas `allow_open_accounts` y `printer` son
 configuración; por sí solas no activan esas integraciones.
 
 **PROPOSED — Producto completo:** las entidades y enlaces de atención y cocina
@@ -647,7 +647,6 @@ proceso nativo de Frappe. `allow_rename = 1` está habilitado.
 | `display_order` | Int / `int(11) NOT NULL` | Valor válido | Entero 0–2147483647; default 0. |
 | `capacity` | Int / `int(11) NOT NULL` | Sí, servidor | Entero 1–2147483647. SQL default 0 no cumple la regla de negocio. |
 | `status` | Select / `varchar(140)` NULL | Sí, servidor | Activa o Inactiva; default Activa. |
-| `visible_in_pos` | Check / `int(1) NOT NULL` | Valor válido | 0 o 1; default 1. Preferencia guardada, integración POS pendiente. |
 | `description` | Small Text / `text` NULL | No | Hasta 500 caracteres en servidor. |
 | `image` | Attach Image / `text` NULL | No | URL local de un File existente y autorizado; no es Link ni FK SQL. JPG/JPEG, PNG, GIF, WEBP o AVIF; se rechazan rutas externas o inválidas. |
 | `icon` | Select / `varchar(140)` NULL | Sí, servidor | Terraza, Salón, Barra, Jardín; default Terraza. |

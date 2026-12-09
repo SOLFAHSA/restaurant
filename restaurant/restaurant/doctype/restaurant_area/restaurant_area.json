@@ -16,7 +16,6 @@
   "display_order",
   "capacity",
   "status",
-  "visible_in_pos",
   "description",
   "image",
   "icon",
@@ -77,12 +76,6 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
-  },
-  {
-   "fieldname": "visible_in_pos",
-   "fieldtype": "Check",
-   "label": "Visible en POS",
-   "default": "1"
   },
   {
    "fieldname": "description",

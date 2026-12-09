@@ -24,7 +24,7 @@ AREA_STATUSES = ("Activa", "Inactiva")
 AREA_ICONS = ("Terraza", "Salón", "Barra", "Jardín")
 EDITABLE_FIELDS = (
     "area_name", "branch", "display_order", "capacity", "status",
-    "visible_in_pos", "description", "image", "icon", "printer", "waiter",
+    "description", "image", "icon", "printer", "waiter",
     "allow_open_accounts", "color", "notes", "floor_background",
 )
 
@@ -145,7 +145,6 @@ def validate_area(doc, method=None):
 
     doc.display_order = _whole_number(doc.display_order, _("Orden de visualización"), 0)
     doc.capacity = _whole_number(doc.capacity, _("Capacidad estimada"), 1)
-    doc.visible_in_pos = _check_value(doc.visible_in_pos, _("Visible en POS"))
     doc.allow_open_accounts = _check_value(doc.allow_open_accounts, _("Permite apertura de cuentas"))
     for fieldname, maximum, label in (
         ("description", 500, _("Descripción")),

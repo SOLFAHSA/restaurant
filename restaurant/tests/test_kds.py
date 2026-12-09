@@ -136,7 +136,7 @@ class TestPreparationDisplay(FrappeTestCase):
             }).insert().name
             self.test_area = frappe.get_doc({
                 "doctype": "Restaurant Area", "area_name": "_Test KDS " + self.suffix,
-                "branch": branch, "capacity": 20, "status": "Activa", "visible_in_pos": 1,
+                "branch": branch, "capacity": 20, "status": "Activa",
             }).insert().name
         return frappe.get_doc({
             "doctype": "Restaurant Table", "restaurant_area": self.test_area,
