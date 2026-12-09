@@ -1,14 +1,16 @@
 """Isolated command configuration, native permissions and pagination tests."""
 
+import io
 from copy import deepcopy
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from PIL import Image
 
 from restaurant.commands import get_commands, get_editor_context, save_command
-from restaurant.orders.service import _dispatch_station_print_jobs
+from restaurant.orders.service import _dispatch_station_print_jobs, _station_ticket_text
 from restaurant.patches.v14_0 import simplify_command_print_modes
 from restaurant.pos_settings.stations import (
     PRINT_MODE_COMPUTER,
@@ -16,7 +18,9 @@ from restaurant.pos_settings.stations import (
     PRINT_MODE_SCREEN,
     PRINT_MODES,
     _resolve_command_map,
+    escpos_logo,
     get_command_stations,
+    next_station_ticket_number,
 )
 
 
@@ -356,6 +360,70 @@ class TestRestaurantCommand(FrappeTestCase):
         save_command(self.payload("Barra", branch=self.other_branch))
         with_commands = _dispatch_station_print_jobs(order, {"Cocina General": lines}, "2026-12-09 10:00:00")["Cocina General"]
         self.assertTrue(with_commands["browser_print"])
+
+    def test_printed_tickets_take_a_daily_number_per_station(self):
+        save_command(self.payload("Caja"))
+        save_command(self.payload("Pantalla", print_mode=PRINT_MODE_SCREEN))
+        caja, pantalla = "Caja " + self.suffix, "Pantalla " + self.suffix
+        order = frappe._dict(name="ORD-PRUEBA", branch=self.branch, order_name="ORD", table_label="Mesa 1",
+                             service_type="", kitchen_send_count=2)
+        lines = [{"qty": 1, "item_name": "Café", "options_summary": "", "note": ""}]
+        first = _dispatch_station_print_jobs(order, {caja: lines, pantalla: lines}, "2026-12-09 10:00:00")
+        second = _dispatch_station_print_jobs(order, {caja: lines}, "2026-12-09 10:05:00")
+        self.assertEqual(int(second[caja]["ticket_number"]), int(first[caja]["ticket_number"]) + 1)
+        self.assertEqual(first[pantalla]["ticket_number"], "")
+        other = next_station_ticket_number(self.other_branch, caja)
+        self.assertEqual(other, "0001")
+        text = _station_ticket_text(order, caja, lines, "2026-12-09 10:00:00", "0007", reprint=True)
+        self.assertIn("COMANDA N° 0007", text)
+        self.assertIn("Orden: ORD-PRUEBA · Envío 2 (REIMPRESIÓN)", text)
+
+    def test_company_logo_prints_only_when_the_command_asks_for_it(self):
+        buffer = io.BytesIO()
+        Image.new("RGBA", (500, 120), (0, 0, 0, 255)).save(buffer, "PNG")
+        logo = frappe.get_doc({
+            "doctype": "File", "file_name": "logo-" + self.suffix + ".png", "content": buffer.getvalue(), "is_private": 0,
+        }).insert()
+        company = frappe.db.get_value("Company", {}, "name")
+        frappe.db.set_value("Company", company, "company_logo", logo.file_url)
+        save_command(self.payload("Con logo", print_logo=1))
+        save_command(self.payload("Sin logo"))
+        order = frappe._dict(name="ORD-LOGO", branch=self.branch, company=company, order_name="ORD", table_label="",
+                             service_type="Para llevar", kitchen_send_count=1)
+        lines = [{"qty": 1, "item_name": "Café", "options_summary": "", "note": ""}]
+        jobs = _dispatch_station_print_jobs(
+            order, {"Con logo " + self.suffix: lines, "Sin logo " + self.suffix: lines}, "2026-12-09 10:00:00"
+        )
+        self.assertEqual(jobs["Con logo " + self.suffix]["logo_url"], logo.file_url)
+        self.assertEqual(jobs["Sin logo " + self.suffix]["logo_url"], "")
+        raster = escpos_logo(logo.file_url, "58mm")
+        # 280 dots wide = 35 bytes per row; 500x120 scaled to 280x67; a black image sets every bit.
+        self.assertTrue(raster.startswith(b"\x1ba\x01\x1dv0\x00" + bytes((35, 0, 67, 0))))
+        self.assertEqual(raster[11:11 + 35 * 67], b"\xff" * 35 * 67)
+        self.assertEqual(escpos_logo("/files/no-existe.png", "80mm"), b"")
+
+    def test_recipe_components_print_only_when_the_command_asks_for_it(self):
+        save_command(self.payload("Receta", print_recipe=1))
+        save_command(self.payload("Sin receta"))
+        recipe = {"PLAT-PRUEBA": [{"item_name": "Carne", "qty": 0.15, "uom": "Kg"}]}
+        order = frappe._dict(name="ORD-RECETA", branch=self.branch, order_name="ORD", table_label="",
+                             service_type="Para llevar", kitchen_send_count=1)
+        stations = {
+            name + " " + self.suffix: [{"item_code": "PLAT-PRUEBA", "item_name": "Hamburguesa", "qty": 2,
+                                         "options_summary": "", "note": "sin cebolla"}]
+            for name in ("Receta", "Sin receta")
+        }
+        with patch("restaurant.orders.service.get_kitchen_recipes", return_value=recipe) as reader:
+            _dispatch_station_print_jobs(order, stations, "2026-12-09 10:00:00")
+        reader.assert_called_once()
+        with_recipe = stations["Receta " + self.suffix][0]
+        self.assertEqual(with_recipe["components"], [{"item_name": "Carne", "qty": 0.3, "uom": "Kg"}])
+        self.assertNotIn("components", stations["Sin receta " + self.suffix][0])
+        text = _station_ticket_text(order, "Receta", stations["Receta " + self.suffix], "2026-12-09 10:00:00", "0001")
+        self.assertIn("2 x Hamburguesa\n    · 0.3 Kg Carne\n  ** sin cebolla **", text)
+        with patch("restaurant.orders.service.get_kitchen_recipes") as unused:
+            _dispatch_station_print_jobs(order, {"Sin receta " + self.suffix: stations["Sin receta " + self.suffix]}, "x")
+        unused.assert_not_called()
 
     def test_patch_moves_old_print_modes(self):
         cases = (

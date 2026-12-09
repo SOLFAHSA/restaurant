@@ -124,6 +124,8 @@ def save_command(document):
         "printer_port",
         "paper_width_mm",
         "auto_print_on_send",
+        "print_logo",
+        "print_recipe",
     ):
         if fieldname in document:
             doc.set(fieldname, document[fieldname])
@@ -177,6 +179,8 @@ def _validate_printer(doc):
     if doc.paper_width_mm not in PAPER_WIDTHS:
         frappe.throw(_("Elige un ancho de papel válido (80mm o 58mm)."))
     doc.auto_print_on_send = validate_bool_flag(doc.auto_print_on_send, _("impresión automática"))
+    doc.print_logo = validate_bool_flag(doc.print_logo or 0, _("imprimir el logo"))
+    doc.print_recipe = validate_bool_flag(doc.print_recipe or 0, _("imprimir los componentes de la receta"))
     doc.printer_name = cstr(doc.printer_name).strip()
     if len(doc.printer_name) > 140:
         frappe.throw(_("El nombre de la impresora puede tener hasta 140 caracteres."))

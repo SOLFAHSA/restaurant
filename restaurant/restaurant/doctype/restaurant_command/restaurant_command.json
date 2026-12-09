@@ -19,6 +19,8 @@
   "printer_ip",
   "printer_port",
   "paper_width_mm",
+  "print_logo",
+  "print_recipe",
   "groups_section",
   "groups"
  ],
@@ -102,6 +104,22 @@
    "label": "Ancho de papel térmico",
    "options": "80mm\n58mm",
    "default": "80mm",
+   "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
+  },
+  {
+   "fieldname": "print_logo",
+   "fieldtype": "Check",
+   "label": "Imprimir el logo de la empresa",
+   "default": "0",
+   "description": "Usa el logo cargado en la ficha de la empresa. Conviene un logo pequeño y de buen contraste: las impresoras térmicas solo imprimen en negro.",
+   "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
+  },
+  {
+   "fieldname": "print_recipe",
+   "fieldtype": "Check",
+   "label": "Imprimir los componentes de la receta",
+   "default": "0",
+   "description": "Debajo de cada platillo con receta activa se imprimen sus componentes, con la cantidad multiplicada por lo pedido.",
    "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
   },
   {

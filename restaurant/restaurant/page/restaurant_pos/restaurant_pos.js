@@ -4666,7 +4666,10 @@ class LeafRestaurantPOS {
         if (!stations.length) return;
         const tickets = stations.map(([station, lines]) => `
             <section style="page-break-after:always;font-family:monospace;font-size:13px;width:${jobs[station].paper_width_mm === "58mm" ? 200 : 280}px;">
-                <h3 style="text-align:center;margin:0 0 4px;">COMANDA · ${this.escape(station).toUpperCase()}</h3>
+                ${jobs[station].logo_url ? `<div style="text-align:center;margin-bottom:6px;"><img src="${this.escape(new URL(jobs[station].logo_url, window.location.origin).href)}" alt="" style="max-width:70%;max-height:90px;filter:grayscale(1) contrast(1.4);"></div>` : ""}
+                <h3 style="text-align:center;margin:0 0 4px;">COMANDA N° ${this.escape(jobs[station].ticket_number)}</h3>
+                <div style="text-align:center;font-weight:bold;margin-bottom:4px;">${this.escape(station).toUpperCase()}</div>
+                <div>Orden: ${this.escape(order.name)} · Envío ${this.escape(result.send_number)}${result.reprint ? " (REIMPRESIÓN)" : ""}</div>
                 <div>Cuenta: ${this.escape(order.order_name)}</div>
                 <div>Mesa: ${this.escape(order.table_label || order.service_type)}</div>
                 <div>Mesero: ${this.escape(order.waiter_name || "General")}</div>
@@ -4675,6 +4678,7 @@ class LeafRestaurantPOS {
                 ${lines.map(l => `
                     <div style="font-size:15px;font-weight:bold;">${l.qty} x ${this.escape(l.item_name)}</div>
                     ${l.options_summary ? `<div style="padding-left:12px;">- ${this.escape(l.options_summary)}</div>` : ""}
+                    ${(l.components || []).map(c => `<div style="padding-left:20px;font-size:12px;">· ${this.escape(c.qty)} ${this.escape(c.uom)} ${this.escape(c.item_name)}</div>`).join("")}
                     ${l.note ? `<div style="padding-left:12px;">** ${this.escape(l.note)} **</div>` : ""}
                 `).join("")}
                 <hr style="border-top:1px dashed #000;">
@@ -4684,7 +4688,10 @@ class LeafRestaurantPOS {
         win.document.write(`<html><head><title>Comanda ${this.escape(order.order_name)}</title></head><body>${tickets}</body></html>`);
         win.document.close();
         win.focus();
-        win.print();
+        // Wait for the logo (if any) so it is not missing from the printed ticket.
+        const images = [...win.document.images];
+        Promise.all(images.map(img => img.complete ? null : new Promise(done => { img.onload = img.onerror = done; })))
+            .then(() => win.print());
     }
 
     /* Acciones adicionales: Dividir, Transferir, Nota cliente, Cancelar, Menú POS */

@@ -1,11 +1,14 @@
 """Kitchen/bar stations, command routing and print configuration, and order presets."""
 
+import hashlib
 import ipaddress
 import socket
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr
+from frappe.model.naming import getseries
+from frappe.utils import cint, cstr, nowdate
+from PIL import Image, ImageOps
 
 
 GENERAL_STATION = "Cocina General"
@@ -33,7 +36,8 @@ def _load_commands(branch=None):
         filters=filters,
         fields=[
             "name", "command_name", "branch", "print_mode", "printer_name",
-            "printer_ip", "printer_port", "paper_width_mm", "auto_print_on_send",
+            "printer_ip", "printer_port", "paper_width_mm", "auto_print_on_send", "print_logo",
+            "print_recipe",
         ],
         order_by="command_name asc",
     )
@@ -60,6 +64,8 @@ def _load_commands(branch=None):
             "printer_port": cint(row.printer_port) or DEFAULT_PRINTER_PORT,
             "paper_width_mm": row.paper_width_mm if row.paper_width_mm in PAPER_WIDTHS else PAPER_WIDTHS[0],
             "auto_print_on_send": cint(row.auto_print_on_send if row.auto_print_on_send is not None else 1),
+            "print_logo": cint(row.print_logo),
+            "print_recipe": cint(row.print_recipe),
             "groups": groups_by_command.get(row.name, []),
         })
     cache[branch] = commands
@@ -100,11 +106,47 @@ def validate_printer_address(printer_ip, printer_port):
     return str(address), port
 
 
-def send_escpos_ticket(config, text):
+# Printable logo width in dots (203 dpi heads): about 48 mm on 80 mm paper and 35 mm on 58 mm paper.
+LOGO_WIDTH_DOTS = {"80mm": 384, "58mm": 280}
+
+
+def get_company_logo(company):
+    """Logo URL from the native Company record; empty when the company has none."""
+    return cstr(frappe.db.get_value("Company", company, "company_logo")) if company else ""
+
+
+def escpos_logo(file_url, paper_width_mm):
+    """Convert a site image into an ESC/POS raster block (GS v 0); empty bytes if it cannot be read."""
+    file_name = frappe.db.get_value("File", {"file_url": file_url}, "name") if file_url else None
+    if not file_name:
+        return b""
+    try:
+        with Image.open(frappe.get_doc("File", file_name).get_full_path()) as source:
+            image = source.convert("RGBA")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return b""
+    canvas = Image.new("RGBA", image.size, "white")
+    canvas.alpha_composite(image)
+    image = canvas.convert("L")
+    max_width = LOGO_WIDTH_DOTS.get(paper_width_mm, LOGO_WIDTH_DOTS["80mm"])
+    if image.width > max_width:
+        image = image.resize((max_width, max(1, image.height * max_width // image.width)))
+    width = (image.width + 7) // 8 * 8
+    padded = Image.new("L", (width, image.height), 255)
+    padded.paste(image, (0, 0))
+    # In mode "1" a set bit is white; inverting first makes a set bit print black, as ESC/POS expects.
+    bits = ImageOps.invert(padded).point(lambda value: 255 if value > 127 else 0).convert("1").tobytes()
+    width_bytes, height = width // 8, padded.height
+    header = b"\x1dv0\x00" + bytes((width_bytes % 256, width_bytes // 256, height % 256, height // 256))
+    # ESC a 1 centres the logo; ESC a 0 returns to left alignment for the text.
+    return b"\x1ba\x01" + header + bits + b"\n\x1ba\x00"
+
+
+def send_escpos_ticket(config, text, logo=b""):
     """Send a plain ESC/POS ticket to a network thermal printer (raw TCP, usually port 9100)."""
     ip_address, port = validate_printer_address(config.get("printer_ip"), config.get("printer_port"))
     # ESC @ resets the printer, ESC t 2 selects code page 850 (Spanish accents), GS V 0 cuts the paper.
-    payload = b"\x1b@\x1bt\x02" + text.encode("cp850", errors="replace") + b"\n\n\n\x1dV\x00"
+    payload = b"\x1b@\x1bt\x02" + logo + text.encode("cp850", errors="replace") + b"\n\n\n\x1dV\x00"
     with socket.create_connection((ip_address, port), timeout=1.5) as connection:
         connection.sendall(payload)
 
@@ -198,3 +240,11 @@ def get_order_presets():
             order_by="idx asc, creation asc",
         )
     return default_presets
+
+
+def next_station_ticket_number(branch, station_name):
+    """Daily ticket number of one station in one branch, from Frappe's native Series counter."""
+    # Hash keeps the Series key under its 100-character limit for any branch or station name.
+    station_key = hashlib.md5(f"{cstr(branch)}|{cstr(station_name)}".encode()).hexdigest()[:12]
+    return getseries(f"RCMD-{nowdate().replace('-', '')}-{station_key}-", 4)
+

@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, get_datetime, now_datetime, nowdate, nowtime
 
+from restaurant.item_configuration import get_kitchen_recipes
 from restaurant.orders.serialization import (
     _get_areas_with_live_tables,
     _load_orders_batch,
@@ -44,7 +45,10 @@ from restaurant.pos_settings.stations import (
     PRINT_MODE_NETWORK,
     PRINT_MODE_SCREEN,
     _row_stations,
+    escpos_logo,
     get_command_configs,
+    get_company_logo,
+    next_station_ticket_number,
     send_escpos_ticket,
 )
 
@@ -312,9 +316,12 @@ def save_pos_order(order):
     }
 
 
-def _dispatch_station_print_jobs(doc, stations, sent_at):
+def _dispatch_station_print_jobs(doc, stations, sent_at, reprint=False):
     """Tell the POS how each station prints; network stations are sent here, without blocking the order."""
     configs = get_command_configs(doc.get("branch"))
+    recipes = {}
+    if any(cint(configs.get(name, {}).get("print_recipe")) for name in stations or {}):
+        recipes = get_kitchen_recipes(line.get("item_code") for lines in stations.values() for line in lines)
     # A branch without any command works only with the kitchen display: its fallback station never prints.
     fallback_mode = PRINT_MODE_COMPUTER if configs else PRINT_MODE_SCREEN
     results = {}
@@ -328,11 +335,28 @@ def _dispatch_station_print_jobs(doc, stations, sent_at):
             "paper_width_mm": cfg.get("paper_width_mm") or PAPER_WIDTHS[0],
             "dispatched_to_hardware": False,
             "browser_print": bool(auto_print and mode == PRINT_MODE_COMPUTER),
+            "ticket_number": "",
+            "logo_url": "",
             "warning": "",
         }
+        if cint(cfg.get("print_recipe")) and mode != PRINT_MODE_SCREEN:
+            for line in lines:
+                line["components"] = [
+                    {**component, "qty": flt(component["qty"] * flt(line["qty"]), 3)}
+                    for component in recipes.get(line.get("item_code"), [])
+                ]
+        if cint(cfg.get("print_logo")) and mode != PRINT_MODE_SCREEN:
+            entry["logo_url"] = get_company_logo(doc.get("company"))
+        if auto_print and mode != PRINT_MODE_SCREEN:
+            # Only printed tickets take a number, so the kitchen can spot a missing one.
+            entry["ticket_number"] = next_station_ticket_number(doc.get("branch"), station_name)
         if auto_print and mode == PRINT_MODE_NETWORK:
             try:
-                send_escpos_ticket(cfg, _station_ticket_text(doc, station_name, lines, sent_at))
+                send_escpos_ticket(
+                    cfg,
+                    _station_ticket_text(doc, station_name, lines, sent_at, entry["ticket_number"], reprint),
+                    logo=escpos_logo(entry["logo_url"], entry["paper_width_mm"]),
+                )
                 entry["dispatched_to_hardware"] = True
             except Exception as exc:
                 # The kitchen must still get the order: fall back to this computer's printer.
@@ -342,10 +366,12 @@ def _dispatch_station_print_jobs(doc, stations, sent_at):
     return results
 
 
-def _station_ticket_text(doc, station_name, lines, sent_at):
+def _station_ticket_text(doc, station_name, lines, sent_at, ticket_number="", reprint=False):
     """Plain text of a station ticket; printers apply their own font and cut."""
     text = (
-        f"COMANDA - {station_name.upper()}\n"
+        f"COMANDA N° {ticket_number} - {station_name.upper()}\n"
+        f"Orden: {doc.name} · Envío {max(cint(doc.get('kitchen_send_count')), 1)}"
+        + (" (REIMPRESIÓN)" if reprint else "") + "\n"
         f"Cuenta: {doc.order_name}\n"
         f"Mesa/Servicio: {doc.table_label or doc.service_type}\n"
         f"Hora: {sent_at}\n" + ("-" * 32) + "\n"
@@ -354,6 +380,8 @@ def _station_ticket_text(doc, station_name, lines, sent_at):
         text += f"{line['qty']:g} x {line['item_name']}\n"
         if line.get("options_summary"):
             text += f"  - {line['options_summary']}\n"
+        for component in line.get("components") or []:
+            text += f"    · {component['qty']:g} {component['uom']} {component['item_name']}\n"
         if line.get("note"):
             text += f"  ** {line['note']} **\n"
     return text + ("-" * 32) + "\n"
@@ -394,6 +422,7 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
             if target_station and station_name != target_station:
                 continue
             stations.setdefault(station_name, []).append({
+                "item_code": row.item_code,
                 "item_name": row.item_name,
                 "qty": flt(row.qty),
                 "options_summary": row.options_summary or "",
@@ -408,6 +437,8 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
         )
 
     doc.sent_to_kitchen_at = now_datetime()
+    if not reprint:
+        doc.kitchen_send_count = cint(doc.get("kitchen_send_count")) + 1
     if doc.kds_status == "Sin enviar":
         doc.kds_status = "En preparación"
     doc.save()
@@ -416,13 +447,15 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
 
         record_kitchen_send(doc, sent_items)
     sent_at_str = f"{nowdate()} {nowtime()[:8]}"
-    print_jobs = _dispatch_station_print_jobs(doc, stations, sent_at_str)
+    print_jobs = _dispatch_station_print_jobs(doc, stations, sent_at_str, reprint=bool(reprint))
     return {
         "order": _serialize_order(doc),
         "areas": _get_areas_with_live_tables(),
         "stations": stations,
         "print_jobs": print_jobs,
         "sent_at": sent_at_str,
+        "send_number": max(cint(doc.kitchen_send_count), 1),
+        "reprint": bool(reprint),
     }
 
 
