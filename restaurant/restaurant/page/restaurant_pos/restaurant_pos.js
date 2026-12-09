@@ -1020,6 +1020,27 @@ class LeafRestaurantPOS {
         `;
     }
 
+    areaOccupancyBadge(area) {
+        const capacity = Number(area?.capacity) || 0;
+        if (!capacity) {
+            return "";
+        }
+        const occupied = Number(area.occupied_guests) || 0;
+        const level = ["free", "high", "full"].includes(area.occupancy_level) ? area.occupancy_level : "free";
+        return `<span class="rpos-area-occupancy is-${level}">${occupied}/${capacity}</span>`;
+    }
+
+    areaOccupancyTitle(area) {
+        const capacity = Number(area?.capacity) || 0;
+        if (!capacity) {
+            return area?.area_name || "";
+        }
+        const occupied = Number(area.occupied_guests) || 0;
+        const labels = { free: "con espacio", high: "casi llena", full: "llena" };
+        const label = labels[area.occupancy_level] || labels.free;
+        return `${area.area_name}: ${occupied} de ${capacity} personas (${label})`;
+    }
+
     renderMesasView() {
         const allAreas = this.bootstrap?.areas || [];
         const activeAreas = allAreas.filter(
@@ -1108,8 +1129,9 @@ class LeafRestaurantPOS {
                 </div>
                 <div class="rpos-area-tabs" role="tablist" aria-label="Áreas en uso">
                     ${areas.map(a => `
-                        <button type="button" class="rpos-area-tab ${a.name === currentArea?.name ? "is-active" : ""}" data-area="${this.escape(a.name)}">
+                        <button type="button" class="rpos-area-tab ${a.name === currentArea?.name ? "is-active" : ""}" data-area="${this.escape(a.name)}" title="${this.escape(this.areaOccupancyTitle(a))}">
                             ${this.escape(a.area_name)}
+                            ${this.areaOccupancyBadge(a)}
                         </button>
                     `).join("")}
                 </div>

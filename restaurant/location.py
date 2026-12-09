@@ -4,7 +4,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cstr
+from frappe.utils import cint, cstr
 
 from restaurant.utils import (
     check_readable_link as _check_readable_link,
@@ -190,3 +190,19 @@ def validate_area(doc, method=None):
 def _require_create_permission():
     if not frappe.has_permission(DOCTYPE, "create"):
         frappe.throw(_("No tienes permiso para crear áreas del restaurante."), frappe.PermissionError)
+
+
+AREA_OCCUPANCY_HIGH_RATIO = 0.8
+
+
+def get_area_occupancy_level(occupied_guests, capacity):
+    """Classify how full an area is: 'free', 'high' (80% or more) or 'full' (at or over capacity)."""
+    capacity = cint(capacity)
+    occupied_guests = cint(occupied_guests)
+    if capacity <= 0:
+        return "free"
+    if occupied_guests >= capacity:
+        return "full"
+    if occupied_guests >= capacity * AREA_OCCUPANCY_HIGH_RATIO:
+        return "high"
+    return "free"
