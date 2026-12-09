@@ -20,7 +20,7 @@ def capture_order_kds(doc):
     ))
     snapshots = []
     for display_name in sorted(display_names):
-        display = kds._operational_display(frappe.get_doc(kds.DISPLAY, display_name))
+        display = kds._display_data(frappe.get_doc(kds.DISPLAY, display_name), check_permission=False)
         for ticket, eligible in kds._ticket_contexts(doc, display, for_update=True):
             if not ticket:
                 continue

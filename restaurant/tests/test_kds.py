@@ -560,3 +560,17 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertIsNotNone(state)
         self.assertEqual(state["stage_index"], 0)
         self.assertEqual(state["completed_item_names"], [])
+
+    def test_stage_from_the_screen_catalog_can_be_edited(self):
+        # The page edits a stage with the timestamp the catalog sent; without it every edit was rejected.
+        stage = next(row for row in kds.get_kds_state(self.display)["stages_catalog"] if row["name"] == self.stages[1])
+        saved = kds.save_stage({**stage, "stage_name": "Entrega editada " + self.suffix})
+        self.assertEqual(saved["stage_name"], "Entrega editada " + self.suffix)
+
+    def test_screen_keeps_its_stage_order(self):
+        reordered = [self.stages[2], self.stages[0], self.stages[1]]
+        display = self.make_display(stages=reordered)
+        screen = next(row for row in kds.get_kds_state(display)["displays"] if row["name"] == display)
+        self.assertEqual([stage["name"] for stage in screen["stages"]], reordered)
+        private = kds._display_data(frappe.get_doc("Restaurant Preparation Display", display), check_permission=False)
+        self.assertEqual([stage["name"] for stage in private["stages"]], reordered)
