@@ -1911,7 +1911,7 @@ class LeafRestaurantPOS {
             }
         }
         if (action === "new-order-modal") return this.openNewAccountModal();
-        if (action === "assign-account") return this.openOrderNameModal();
+        if (action === "assign-account") return this.openNewAccountModal({ editCurrent: true });
         if (action === "open-order-name-modal") return this.openOrderNameModal();
         if (action === "open-schedule-modal") return this.openScheduleModal();
         if (action === "apply-combo-suggestion") return this.applyDetectedCombo();
@@ -2472,7 +2472,8 @@ class LeafRestaurantPOS {
 
     /* 2. Crear / Editar Cuenta u Orden */
     openNewAccountModal(opts = {}) {
-        const isEdit = Boolean(opts.editCurrent && this.currentOrder.name);
+        // Editing keeps the current account, saved or not, with its items.
+        const isEdit = Boolean(opts.editCurrent);
         const waiters = this.bootstrap?.waiters || [];
         const customers = this.bootstrap?.customers || [];
         const areas = this.bootstrap?.areas || [];
@@ -2495,36 +2496,45 @@ class LeafRestaurantPOS {
             ? this.currentOrder.waiter
             : (linkedWaiterName || (perms.is_waiter_only ? "" : (waiters[0]?.name || "")));
 
+        const DINE_IN = "Comer en el local";
+        const initialService = isEdit ? (this.currentOrder.service_type || DINE_IN) : DINE_IN;
         const backdrop = this.createModal(
-            isEdit ? "Datos de la Cuenta u Orden" : "Abrir Cuenta u Orden",
+            isEdit ? "Datos de la cuenta u orden" : "Abrir cuenta u orden",
             `
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="rpos-field">
+                        <label>Modalidad de servicio</label>
+                        <select data-acc-service>
+                            ${[DINE_IN, "Para llevar", "Entrega"].map(s => `
+                                <option value="${s}" ${initialService === s ? "selected" : ""}>${s}</option>
+                            `).join("")}
+                        </select>
+                    </div>
+                    <div class="rpos-field" data-acc-dine-in>
+                        <label>Mesa asignada</label>
+                        <select data-acc-table>
+                            <option value="">-- Sin mesa / Venta rápida --</option>
+                            ${allTables.map(t => `
+                                <option value="${this.escape(t.name)}" ${initialTable === t.name ? "selected" : ""}>
+                                    Mesa ${this.escape(t.table_number)} · ${this.escape(t.area_label)} (${this.escape(t.status)})
+                                </option>
+                            `).join("")}
+                        </select>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="rpos-field">
+                        <label>Nombre de la cuenta u orden</label>
+                        <input type="text" data-acc-name maxlength="140" placeholder="Vacío: la mesa o el número de la orden (ej. 00210)" value="${this.escape(defaultName)}">
+                    </div>
                     <div class="rpos-field">
                         <label>Mesero que atenderá ${perms.is_waiter_only && !linkedWaiterName ? "(opcional)" : "*"}</label>
                         <select data-acc-waiter ${linkedWaiterName ? "disabled" : ""}>
                             <option value="">-- Seleccionar mesero --</option>
                             ${waiters.map(w => `
                                 <option value="${this.escape(w.name)}" ${defaultWaiterVal === w.name ? "selected" : ""}>
-                                    ${this.escape(w.employee_name)} (${this.escape(w.name)})
+                                    ${this.escape(w.employee_name || w.name)}
                                 </option>
-                            `).join("")}
-                        </select>
-                    </div>
-                    <div class="rpos-field">
-                        <label>Nombre de la cuenta u orden</label>
-                        <input type="text" data-acc-name maxlength="140" placeholder="Vacío: la mesa o el número de la orden (ej. 00210)" value="${this.escape(defaultName)}">
-                    </div>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                    <div class="rpos-field">
-                        <label>Referencia (opcional)</label>
-                        <input type="text" data-acc-ref maxlength="140" placeholder="Ej. Cumpleaños, terraza norte, ventana..." value="${this.escape(isEdit ? this.currentOrder.reference_note : "")}">
-                    </div>
-                    <div class="rpos-field">
-                        <label>Modalidad de servicio</label>
-                        <select data-acc-service>
-                            ${["Comer en el local", "Para llevar", "Entrega"].map(s => `
-                                <option value="${s}" ${(isEdit ? this.currentOrder.service_type : "Comer en el local") === s ? "selected" : ""}>${s}</option>
                             `).join("")}
                         </select>
                     </div>
@@ -2547,28 +2557,29 @@ class LeafRestaurantPOS {
                 </div>
                 <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Mesa asignada</label>
-                        <select data-acc-table>
-                            <option value="">-- Sin mesa / Venta rápida --</option>
-                            ${allTables.map(t => `
-                                <option value="${this.escape(t.name)}" ${initialTable === t.name ? "selected" : ""}>
-                                    Mesa ${this.escape(t.table_number)} · ${this.escape(t.area_label)} (${this.escape(t.status)})
-                                </option>
-                            `).join("")}
-                        </select>
+                        <label>Referencia (opcional)</label>
+                        <input type="text" data-acc-ref maxlength="140" placeholder="Ej. Cumpleaños, terraza norte, ventana..." value="${this.escape(isEdit ? this.currentOrder.reference_note : "")}">
                     </div>
-                    <div class="rpos-field">
+                    <div class="rpos-field" data-acc-dine-in>
                         <label>Invitados</label>
-                        <input type="number" min="1" max="200" data-acc-guests value="${isEdit ? (this.currentOrder.guests || 1) : 2}">
+                        <input type="number" min="1" max="200" data-acc-guests value="${isEdit ? (this.currentOrder.guests || 1) : 1}">
                     </div>
                 </div>
             `,
             `
-                <button type="button" class="rpos-btn-secondary" data-modal-close>Salir</button>
+                <button type="button" class="rpos-btn-secondary" data-modal-close>Cancelar</button>
                 <button type="button" class="rpos-btn-primary" data-acc-submit>${isEdit ? "Guardar cambios" : "Abrir cuenta u orden"}</button>
             `,
             "640px"
         );
+        const serviceSel = backdrop.querySelector("[data-acc-service]");
+        // Table and guests only apply to dine-in accounts.
+        const toggleDineIn = () => {
+            const dineIn = serviceSel.value === DINE_IN;
+            backdrop.querySelectorAll("[data-acc-dine-in]").forEach(el => { el.style.display = dineIn ? "" : "none"; });
+        };
+        serviceSel.addEventListener("change", toggleDineIn);
+        toggleDineIn();
 
         const custSel = backdrop.querySelector("[data-acc-customer]");
         const rtnInp = backdrop.querySelector("[data-acc-rtn]");
@@ -2586,11 +2597,12 @@ class LeafRestaurantPOS {
             payload.order_name = orderName;
             payload.reference_note = backdrop.querySelector("[data-acc-ref]").value.trim();
             payload.waiter = backdrop.querySelector("[data-acc-waiter]").value;
-            payload.service_type = backdrop.querySelector("[data-acc-service]").value;
+            payload.service_type = serviceSel.value;
             payload.customer = custSel.value;
             payload.tax_id = rtnInp.value.trim();
-            payload.restaurant_table = backdrop.querySelector("[data-acc-table]").value;
-            payload.guests = Number(backdrop.querySelector("[data-acc-guests]").value || 1);
+            const dineIn = payload.service_type === DINE_IN;
+            payload.restaurant_table = dineIn ? backdrop.querySelector("[data-acc-table]").value : "";
+            payload.guests = dineIn ? Number(backdrop.querySelector("[data-acc-guests]").value || 1) : 1;
 
             const res = await frappe.call({
                 method: "restaurant.pos.save_pos_order",
