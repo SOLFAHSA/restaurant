@@ -236,7 +236,7 @@ fixtures = [
         "dt": "Custom Field",
         "filters": [
             ["name", "in", [
-                "Item-restaurant_tab", "Item-restaurant_recipe_enabled",
+                "Item-restaurant_tab", "Item-restaurant_pos_visible", "Item-restaurant_recipe_enabled",
                 "Item-restaurant_options_enabled", "Item-restaurant_color",
                 "Item-restaurant_configuration",
                 "Item Group-restaurant_color",
