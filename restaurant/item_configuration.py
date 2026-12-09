@@ -260,12 +260,13 @@ def validate_option_group(doc):
             row.qty = float(combo_qty)
             row.uom = combo_uom
             continue
-        if not cint(item.get("restaurant_recipe_enabled")) or not bundle or not base_items:
-            frappe.throw(_("Las opciones que afectan componentes requieren una receta configurada y habilitada."))
-        bundle.check_permission("read")
         ingredient, _qty, _uom = _component(item.name, row.item_code, row.qty, row.uom)
         row.uom = row.uom or ingredient.stock_uom
         if row.effect == "Sustituir componente":
+            # Only a substitution changes the recipe; an extra moves its own item.
+            if not cint(item.get("restaurant_recipe_enabled")) or not bundle or not base_items:
+                frappe.throw(_("Sustituir componente requiere una receta configurada y habilitada."))
+            bundle.check_permission("read")
             if not row.replaces_item or row.replaces_item not in base_items:
                 frappe.throw(_("El componente a sustituir debe pertenecer a la receta base."))
             if row.replaces_item == row.item_code:
