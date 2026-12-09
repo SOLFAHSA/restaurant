@@ -9,7 +9,7 @@ from frappe.utils import cint, cstr, flt
 from restaurant.catalog.taxes import _get_item_tax_rates
 from restaurant.pos_auth import is_supervisor, is_waiter_only, user_can_invoice
 from restaurant.pos_context import _get_active_user_branch, _get_default_customer, _get_order_company
-from restaurant.pos_settings.stations import _resolve_command_map
+from restaurant.pos_settings.stations import GENERAL_STATION, _resolve_command_map
 
 
 def validate_order(doc):
@@ -162,7 +162,7 @@ def validate_order(doc):
                             frappe.PermissionError,
                         )
 
-    command_map = _resolve_command_map()
+    command_map = _resolve_command_map(doc.get("branch"))
 
     subtotal = 0.0
     taxed_15 = 0.0
@@ -289,7 +289,7 @@ def validate_order(doc):
         row.note = cstr(row.note).strip()[:300]
         row.options_summary = cstr(row.options_summary).strip()[:500]
         stations = (command_map.get(row.item_group) or []) if row.item_group else []
-        row.command_station = ", ".join(stations) if stations else "Cocina General"
+        row.command_station = ", ".join(stations) if stations else GENERAL_STATION
         if valid_item_kds_statuses and row.kds_status not in valid_item_kds_statuses:
             row.kds_status = "Pendiente"
 

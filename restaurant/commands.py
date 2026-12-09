@@ -5,8 +5,19 @@ from frappe import _
 from frappe.permissions import get_doc_permissions, get_role_permissions
 from frappe.utils import cstr
 
+from restaurant.pos_settings.stations import (
+    DEFAULT_PRINTER_PORT,
+    PAPER_WIDTHS,
+    PRINT_MODE_COMPUTER,
+    PRINT_MODE_NETWORK,
+    PRINT_MODE_SCREEN,
+    PRINT_MODES,
+    validate_printer_address,
+)
 from restaurant.utils import (
+    LIST_PAGE_LENGTH_LIMIT,
     check_readable_link as _check_readable_link,
+    parse_list_filters,
     parse_whole_number as _whole_number,
     validate_bool_flag,
 )
@@ -20,15 +31,16 @@ def _require_permission(permission):
 
 
 @frappe.whitelist()
-def get_commands(search="", start=0, page_length=20):
+def get_commands(search="", start=0, page_length=20, filters=None):
     """List destinations with native user permissions and bounded pagination."""
     _require_permission("read")
     if not isinstance(search, str) or len(search) > 140:
         frappe.throw(_("La búsqueda debe ser un texto de hasta 140 caracteres."))
     offset = _whole_number(start, _("Inicio de página"), 0)
     size = _whole_number(page_length, _("Tamaño de página"), 1)
-    if size > 50:
-        frappe.throw(_("El tamaño de página no puede superar 50 comandas."))
+    if size > LIST_PAGE_LENGTH_LIMIT:
+        frappe.throw(_("El tamaño de página no puede superar 2500 comandas."))
+    list_filters = parse_list_filters(DOCTYPE, filters)
     pattern = "%" + search.strip() + "%"
     rows = frappe.get_list(
         DOCTYPE,
@@ -38,12 +50,11 @@ def get_commands(search="", start=0, page_length=20):
             "branch",
             "enabled",
             "print_mode",
-            "network_printer",
+            "printer_name",
             "printer_ip",
             "printer_port",
-            "paper_width_mm",
-            "auto_print_on_send",
         ],
+        filters=list_filters,
         or_filters={field: ["like", pattern] for field in ("command_name", "branch")} if search.strip() else None,
         order_by="command_name asc, name asc", limit_start=offset, limit_page_length=size + 1,
     )
@@ -59,7 +70,6 @@ def get_commands(search="", start=0, page_length=20):
     return {
         "items": items, "has_next": len(rows) > size, "start": offset,
         "can_create": bool(get_role_permissions(DOCTYPE).get("create")),
-        "can_view_formats": bool(get_role_permissions("Print Format").get("read")),
     }
 
 
@@ -79,6 +89,10 @@ def get_editor_context(name=None):
     )
     return {
         "doc": doc.as_dict(), "groups": groups,
+        "print_modes": {
+            "options": list(PRINT_MODES), "computer": PRINT_MODE_COMPUTER,
+            "network": PRINT_MODE_NETWORK, "screen": PRINT_MODE_SCREEN,
+        },
         "can_write": bool(get_doc_permissions(doc).get("write")) if name else True,
     }
 
@@ -105,7 +119,7 @@ def save_command(document):
         "branch",
         "enabled",
         "print_mode",
-        "network_printer",
+        "printer_name",
         "printer_ip",
         "printer_port",
         "paper_width_mm",
@@ -126,6 +140,8 @@ def save_command(document):
 
 def validate_command(doc):
     """Apply the same business rules to modal, native form, API and imports."""
+    # Station routing is cached per request; a saved change must be seen by the same request.
+    frappe.local._restaurant_commands_cache = None
     doc.command_name = cstr(doc.command_name).strip()
     if not doc.command_name or len(doc.command_name) > 140:
         frappe.throw(_("Ingresa un nombre de comanda de hasta 140 caracteres."))
@@ -133,6 +149,7 @@ def validate_command(doc):
         frappe.throw(_("Selecciona la sucursal de la comanda."))
     _check_readable_link("Branch", doc.branch)
     doc.enabled = validate_bool_flag(doc.enabled, _("estado de la comanda"))
+    _validate_printer(doc)
     if not doc.get("groups"):
         frappe.throw(_("Selecciona al menos un grupo para la comanda."))
     selected = set()
@@ -150,6 +167,27 @@ def validate_command(doc):
     )
     if duplicates:
         frappe.throw(_("Ya existe una comanda con ese nombre en la sucursal."))
+
+
+def _validate_printer(doc):
+    doc.print_mode = cstr(doc.print_mode or PRINT_MODE_COMPUTER).strip()
+    if doc.print_mode not in PRINT_MODES:
+        frappe.throw(_("Elige dónde se imprime la comanda."))
+    doc.paper_width_mm = cstr(doc.paper_width_mm or PAPER_WIDTHS[0]).strip()
+    if doc.paper_width_mm not in PAPER_WIDTHS:
+        frappe.throw(_("Elige un ancho de papel válido (80mm o 58mm)."))
+    doc.auto_print_on_send = validate_bool_flag(doc.auto_print_on_send, _("impresión automática"))
+    doc.printer_name = cstr(doc.printer_name).strip()
+    if len(doc.printer_name) > 140:
+        frappe.throw(_("El nombre de la impresora puede tener hasta 140 caracteres."))
+    if doc.print_mode == PRINT_MODE_NETWORK:
+        doc.printer_ip, doc.printer_port = validate_printer_address(
+            doc.printer_ip, doc.printer_port or DEFAULT_PRINTER_PORT
+        )
+    else:
+        # Only a network printer uses an address; keep no stale IP that could be dialed later.
+        doc.printer_ip = ""
+        doc.printer_port = DEFAULT_PRINTER_PORT
 
 
 def _check_selectable_group(name):

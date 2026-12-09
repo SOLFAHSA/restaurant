@@ -4581,8 +4581,11 @@ class LeafRestaurantPOS {
             String(row.command_station || "Cocina General").split(",").map(s => s.trim()).filter(Boolean)
                 .forEach(st => { pendingByStation[st] = (pendingByStation[st] || 0) + 1; });
         });
-        const stations = [...new Set([...(this.bootstrap?.command_stations || []), ...Object.keys(pendingByStation)])]
-            .filter(st => st !== "Cocina General" || pendingByStation[st]);
+        // Only the stations of the order's branch; an order without branch is routed against every branch.
+        const branch = this.currentOrder.branch || "";
+        const branchStations = (this.bootstrap?.command_stations || [])
+            .filter(st => !branch || st.branch === branch).map(st => st.name);
+        const stations = [...new Set([...branchStations, ...Object.keys(pendingByStation)])];
 
         const printerSvg = `<svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5H6z" opacity=".85"/><path d="M4 9h16a2 2 0 0 1 2 2v6h-4v4H6v-4H2v-6a2 2 0 0 1 2-2Zm4 8v2h8v-4H8Zm10-5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>`;
         const tile = (station, label, count) => `
@@ -4599,7 +4602,7 @@ class LeafRestaurantPOS {
                     Selecciona la estación de impresión de comandas. Marca «Reimprimir» para enviar una copia de platillos ya comandados.
                 </p>
                 <div class="rpos-command-grid">
-                    ${stations.map(st => tile(st, `Comandas ${st}`, pendingByStation[st] || 0)).join("")}
+                    ${stations.map(st => tile(st, st, pendingByStation[st] || 0)).join("")}
                     ${tile("ALL", "Comandar todo", pendingTotal)}
                 </div>
                 <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:#334155;">
@@ -4641,20 +4644,28 @@ class LeafRestaurantPOS {
                     this.bootstrap.areas = res.message.areas;
                 }
                 this.upsertOrderInBootstrap(sentOrder);
-                this.printCommandTickets(res.message.stations || {}, res.message.sent_at, sentOrder);
+                this.printCommandTickets(res.message, sentOrder);
                 this.resetCajaForNextOrder();
                 frappe.show_alert({
-                    message: `Comanda "${sentOrder.order_name}" impresa (${Object.keys(res.message.stations || {}).join(", ")}). Punto de venta listo para nuevo pedido.`,
+                    message: `Comanda "${sentOrder.order_name}" enviada (${Object.keys(res.message.stations || {}).join(", ")}). Punto de venta listo para nuevo pedido.`,
                     indicator: "green",
                 });
             });
         });
     }
 
-    printCommandTickets(stations, sentAt, orderOverride = null) {
-        const order = orderOverride || this.currentOrder;
-        const tickets = Object.entries(stations).map(([station, lines]) => `
-            <section style="page-break-after:always;font-family:monospace;font-size:13px;width:280px;">
+    printCommandTickets(result, order) {
+        // The server decides per station: network printers were already sent; "screen only" never prints here.
+        const jobs = result.print_jobs || {};
+        const sentAt = result.sent_at;
+        Object.values(jobs).filter(job => job.warning).forEach(job => frappe.show_alert({
+            message: `No se pudo imprimir en la impresora de red de ${this.escape(job.station)}; se abre la impresión de esta computadora.`,
+            indicator: "orange",
+        }, 8));
+        const stations = Object.entries(result.stations || {}).filter(([station]) => jobs[station]?.browser_print);
+        if (!stations.length) return;
+        const tickets = stations.map(([station, lines]) => `
+            <section style="page-break-after:always;font-family:monospace;font-size:13px;width:${jobs[station].paper_width_mm === "58mm" ? 200 : 280}px;">
                 <h3 style="text-align:center;margin:0 0 4px;">COMANDA · ${this.escape(station).toUpperCase()}</h3>
                 <div>Cuenta: ${this.escape(order.order_name)}</div>
                 <div>Mesa: ${this.escape(order.table_label || order.service_type)}</div>
@@ -5853,10 +5864,7 @@ class LeafRestaurantPOS {
                     freeze: true,
                     freeze_message: "Reimprimiendo comanda...",
                 });
-                const prevOrder = this.currentOrder;
-                this.currentOrder = repRes.message.order;
-                this.printCommandTickets(repRes.message.stations || {}, repRes.message.sent_at);
-                this.currentOrder = prevOrder;
+                this.printCommandTickets(repRes.message, repRes.message.order);
                 frappe.show_alert({
                     message: `Comanda ${repRes.message.order?.order_name || orderName} enviada a reimpresión`,
                     indicator: "green",

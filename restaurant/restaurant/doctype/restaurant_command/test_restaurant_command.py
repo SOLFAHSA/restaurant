@@ -1,12 +1,23 @@
 """Isolated command configuration, native permissions and pagination tests."""
 
 from copy import deepcopy
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from restaurant.commands import get_commands, get_editor_context, save_command
+from restaurant.orders.service import _dispatch_station_print_jobs
+from restaurant.patches.v14_0 import simplify_command_print_modes
+from restaurant.pos_settings.stations import (
+    PRINT_MODE_COMPUTER,
+    PRINT_MODE_NETWORK,
+    PRINT_MODE_SCREEN,
+    PRINT_MODES,
+    _resolve_command_map,
+    get_command_stations,
+)
 
 
 class TestRestaurantCommand(FrappeTestCase):
@@ -214,7 +225,7 @@ class TestRestaurantCommand(FrappeTestCase):
     def test_invalid_search_and_paging_are_rejected(self):
         for arguments in (
             {"start": -1}, {"start": True}, {"start": 1.5}, {"start": "bad"},
-            {"page_length": 0}, {"page_length": 51}, {"page_length": False},
+            {"page_length": 0}, {"page_length": 2501}, {"page_length": False},
             {"page_length": 2.5}, {"search": "a" * 141}, {"search": None},
             {"search": {"unexpected": "value"}},
         ):
@@ -254,3 +265,115 @@ class TestRestaurantCommand(FrappeTestCase):
         self.assertEqual(saved["branch"], self.branch)
         update = self.payload(name=allowed["name"], modified=str(allowed["modified"]), enabled=0)
         self.assertEqual(save_command(update)["enabled"], 0)
+
+    def network(self, label="Red", **values):
+        return self.payload(label, **{"print_mode": PRINT_MODE_NETWORK, "printer_name": "Epson cocina", **values})
+
+    def test_print_modes_have_one_source(self):
+        options = frappe.get_meta("Restaurant Command").get_field("print_mode").options.split("\n")
+        self.assertEqual(tuple(options), PRINT_MODES)
+        self.assertEqual(get_editor_context()["print_modes"]["options"], list(PRINT_MODES))
+        with self.assertRaises(frappe.ValidationError):
+            save_command(self.payload(print_mode="Impresora del navegador"))
+
+    def test_network_printer_needs_a_local_address(self):
+        for values in (
+            {"printer_ip": ""}, {"printer_ip": "impresora"}, {"printer_ip": "8.8.8.8"},
+            {"printer_ip": "127.0.0.1"}, {"printer_ip": "169.254.1.20"}, {"printer_ip": "0.0.0.0"},
+            {"printer_ip": "192.168.1.200", "printer_port": 70000},
+            {"printer_ip": "192.168.1.200", "printer_name": "a" * 141},
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(frappe.ValidationError):
+                    save_command(self.network(**values))
+        saved = save_command(self.network(printer_ip=" 192.168.1.200 ", printer_port=None))
+        self.assertEqual((saved["printer_ip"], saved["printer_port"], saved["printer_name"]), ("192.168.1.200", 9100, "Epson cocina"))
+
+    def test_other_modes_keep_no_printer_address(self):
+        saved = save_command(self.payload(print_mode=PRINT_MODE_SCREEN, printer_ip="192.168.1.200", printer_port=9200))
+        self.assertEqual((saved["printer_ip"], saved["printer_port"]), ("", 9100))
+
+    def test_items_only_go_to_stations_of_the_order_branch(self):
+        save_command(self.payload("Barra"))
+        save_command(self.payload("Barra Norte", branch=self.other_branch))
+        self.assertEqual(_resolve_command_map(self.branch)[self.first_group], ["Barra " + self.suffix])
+        self.assertEqual(_resolve_command_map(self.other_branch)[self.first_group], ["Barra Norte " + self.suffix])
+
+    def test_pos_dialog_receives_each_station_with_its_branch(self):
+        save_command(self.payload("Barra"))
+        save_command(self.payload("Barra Norte", branch=self.other_branch))
+        own = {"name": "Barra " + self.suffix, "branch": self.branch}
+        other = {"name": "Barra Norte " + self.suffix, "branch": self.other_branch}
+        self.assertIn(own, get_command_stations(self.branch))
+        self.assertNotIn(other, get_command_stations(self.branch))
+        frappe.local._restaurant_commands_cache = None
+        self.assertTrue({tuple(own.items()), tuple(other.items())} <= {tuple(s.items()) for s in get_command_stations()})
+
+    def test_sidebar_filters_narrow_the_list_and_reject_unsafe_fields(self):
+        save_command(self.payload("Activa"))
+        inactive = save_command(self.payload("Pausada", enabled=0))
+        result = get_commands(search=self.suffix, filters=frappe.as_json([["Restaurant Command", "enabled", "=", 0]]))
+        self.assertEqual([row["name"] for row in result["items"]], [inactive["name"]])
+        for filters in (
+            [["Restaurant Command", "groups", "=", self.first_group]],
+            [["Restaurant Area", "branch", "=", self.branch]],
+            [["Restaurant Command", "enabled", "in", "0"]],
+        ):
+            with self.subTest(filters=filters):
+                with self.assertRaises(frappe.ValidationError):
+                    get_commands(filters=frappe.as_json(filters))
+
+    def test_each_station_prints_where_it_is_configured(self):
+        save_command(self.payload("Pantalla", print_mode=PRINT_MODE_SCREEN))
+        save_command(self.payload("Caja", print_mode=PRINT_MODE_COMPUTER, paper_width_mm="58mm"))
+        save_command(self.network("Red", printer_ip="192.168.1.200"))
+        order = frappe._dict(branch=self.branch, order_name="ORD-PRUEBA", table_label="Mesa 1", service_type="")
+        lines = [{"qty": 1, "item_name": "Café con leche", "options_summary": "", "note": "sin azúcar"}]
+        stations = {name + " " + self.suffix: lines for name in ("Pantalla", "Caja", "Red")}
+        connection = MagicMock()
+        with patch("restaurant.pos_settings.stations.socket.create_connection") as create_connection:
+            create_connection.return_value.__enter__.return_value = connection
+            jobs = _dispatch_station_print_jobs(order, stations, "2026-12-09 10:00:00")
+        create_connection.assert_called_once_with(("192.168.1.200", 9100), timeout=1.5)
+        self.assertIn("Café con leche".encode("cp850"), connection.sendall.call_args[0][0])
+        screen, computer, network = (jobs[name + " " + self.suffix] for name in ("Pantalla", "Caja", "Red"))
+        self.assertFalse(screen["browser_print"])
+        self.assertTrue(computer["browser_print"])
+        self.assertEqual(computer["paper_width_mm"], "58mm")
+        self.assertTrue(network["dispatched_to_hardware"])
+        self.assertFalse(network["browser_print"])
+        with patch("restaurant.pos_settings.stations.socket.create_connection", side_effect=OSError("sin respuesta")):
+            failed = _dispatch_station_print_jobs(order, {"Red " + self.suffix: lines}, "2026-12-09 10:00:00")
+        self.assertTrue(failed["Red " + self.suffix]["browser_print"])
+        self.assertIn("sin respuesta", failed["Red " + self.suffix]["warning"])
+
+    def test_general_station_prints_only_when_the_branch_has_commands(self):
+        order = frappe._dict(branch=self.other_branch, order_name="ORD-PANTALLA", table_label="", service_type="Para llevar")
+        lines = [{"qty": 1, "item_name": "Café", "options_summary": "", "note": ""}]
+        only_screen = _dispatch_station_print_jobs(order, {"Cocina General": lines}, "2026-12-09 10:00:00")["Cocina General"]
+        self.assertEqual(only_screen["print_mode"], PRINT_MODE_SCREEN)
+        self.assertFalse(only_screen["browser_print"])
+        save_command(self.payload("Barra", branch=self.other_branch))
+        with_commands = _dispatch_station_print_jobs(order, {"Cocina General": lines}, "2026-12-09 10:00:00")["Cocina General"]
+        self.assertTrue(with_commands["browser_print"])
+
+    def test_patch_moves_old_print_modes(self):
+        cases = (
+            ("Impresora del navegador (Ticket térmico)", "", (PRINT_MODE_COMPUTER, "")),
+            ("Solo KDS (Sin impresión automática)", "10.0.0.25", (PRINT_MODE_SCREEN, "")),
+            ("Impresora de red directa (ESC/POS IP:Puerto)", "10.0.0.25", (PRINT_MODE_NETWORK, "10.0.0.25")),
+            ("Network Printer Settings (Frappe Nativo)", "10.0.0.26", (PRINT_MODE_NETWORK, "10.0.0.26")),
+            ("Impresora de red directa (ESC/POS IP:Puerto)", "8.8.8.8", (PRINT_MODE_COMPUTER, "")),
+        )
+        names = []
+        for index, (old_mode, printer_ip, _expected) in enumerate(cases):
+            name = save_command(self.payload("Antigua %d" % index))["name"]
+            frappe.db.set_value("Restaurant Command", name, {"print_mode": old_mode, "printer_ip": printer_ip})
+            names.append(name)
+        simplify_command_print_modes.execute()
+        simplify_command_print_modes.execute()
+        for name, (old_mode, printer_ip, expected) in zip(names, cases):
+            with self.subTest(old_mode=old_mode, printer_ip=printer_ip):
+                self.assertEqual(
+                    tuple(frappe.db.get_value("Restaurant Command", name, ["print_mode", "printer_ip"])), expected
+                )

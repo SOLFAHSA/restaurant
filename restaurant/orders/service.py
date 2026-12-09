@@ -38,7 +38,15 @@ from restaurant.pos_context import (
     _require_pos_user,
 )
 from restaurant.pos_settings.config import _get_effective_rpos_config
-from restaurant.pos_settings.stations import _row_stations, get_command_configs, get_command_stations
+from restaurant.pos_settings.stations import (
+    PAPER_WIDTHS,
+    PRINT_MODE_COMPUTER,
+    PRINT_MODE_NETWORK,
+    PRINT_MODE_SCREEN,
+    _row_stations,
+    get_command_configs,
+    send_escpos_ticket,
+)
 
 
 def _get_next_order_sequence_number():
@@ -305,76 +313,50 @@ def save_pos_order(order):
 
 
 def _dispatch_station_print_jobs(doc, stations, sent_at):
-    """Non-blocking dispatch of station tickets to configured network/ESC-POS printers."""
-    import socket
-
-    configs = {cfg["command_name"]: cfg for cfg in get_command_configs()}
+    """Tell the POS how each station prints; network stations are sent here, without blocking the order."""
+    configs = get_command_configs(doc.get("branch"))
+    # A branch without any command works only with the kitchen display: its fallback station never prints.
+    fallback_mode = PRINT_MODE_COMPUTER if configs else PRINT_MODE_SCREEN
     results = {}
     for station_name, lines in (stations or {}).items():
-        cfg = configs.get(station_name) or {
-            "command_name": station_name,
-            "print_mode": "Impresora del navegador (Ticket térmico)",
-            "auto_print_on_send": 1,
-            "paper_width_mm": "80mm",
-        }
-        mode = cfg.get("print_mode") or "Impresora del navegador (Ticket térmico)"
+        cfg = configs.get(station_name) or {}
+        mode = cfg.get("print_mode") or fallback_mode
         auto_print = cint(cfg.get("auto_print_on_send", 1))
         entry = {
             "station": station_name,
             "print_mode": mode,
-            "auto_print_on_send": auto_print,
-            "paper_width_mm": cfg.get("paper_width_mm") or "80mm",
+            "paper_width_mm": cfg.get("paper_width_mm") or PAPER_WIDTHS[0],
             "dispatched_to_hardware": False,
-            "browser_print": bool(auto_print and mode == "Impresora del navegador (Ticket térmico)"),
+            "browser_print": bool(auto_print and mode == PRINT_MODE_COMPUTER),
             "warning": "",
         }
-        if not auto_print or mode == "Solo KDS (Sin impresión automática)":
-            results[station_name] = entry
-            continue
-
-        ip_addr = cstr(cfg.get("printer_ip") or "").strip()
-        port_num = cint(cfg.get("printer_port") or 9100)
-        if mode == "Network Printer Settings (Frappe Nativo)" and cfg.get("network_printer"):
-            if frappe.db.exists("Network Printer Settings", cfg["network_printer"]):
-                np_doc = frappe.db.get_value(
-                    "Network Printer Settings",
-                    cfg["network_printer"],
-                    ["server_ip", "port"],
-                    as_dict=True,
-                )
-                if np_doc and np_doc.server_ip:
-                    ip_addr = cstr(np_doc.server_ip).strip()
-                    port_num = cint(np_doc.port or 9100)
-
-        if ip_addr and mode in (
-            "Impresora de red directa (ESC/POS IP:Puerto)",
-            "Network Printer Settings (Frappe Nativo)",
-        ):
+        if auto_print and mode == PRINT_MODE_NETWORK:
             try:
-                header = (
-                    f"\x1b@\x1ba\x01COMANDA - {station_name.upper()}\n"
-                    f"\x1ba\x00Cuenta: {doc.order_name}\n"
-                    f"Mesa/Servicio: {doc.table_label or doc.service_type}\n"
-                    f"Hora: {sent_at}\n"
-                    + ("-" * 32) + "\n"
-                )
-                body = ""
-                for l in lines:
-                    body += f"{l['qty']:g} x {l['item_name']}\n"
-                    if l.get("options_summary"):
-                        body += f"  - {l['options_summary']}\n"
-                    if l.get("note"):
-                        body += f"  ** {l['note']} **\n"
-                footer = ("-" * 32) + "\n\n\n\x1dV\x00"
-                raw_bytes = (header + body + footer).encode("cp850", errors="replace")
-                with socket.create_connection((ip_addr, port_num), timeout=1.5) as sock:
-                    sock.sendall(raw_bytes)
+                send_escpos_ticket(cfg, _station_ticket_text(doc, station_name, lines, sent_at))
                 entry["dispatched_to_hardware"] = True
             except Exception as exc:
+                # The kitchen must still get the order: fall back to this computer's printer.
                 entry["warning"] = cstr(exc)[:140]
                 entry["browser_print"] = True
         results[station_name] = entry
     return results
+
+
+def _station_ticket_text(doc, station_name, lines, sent_at):
+    """Plain text of a station ticket; printers apply their own font and cut."""
+    text = (
+        f"COMANDA - {station_name.upper()}\n"
+        f"Cuenta: {doc.order_name}\n"
+        f"Mesa/Servicio: {doc.table_label or doc.service_type}\n"
+        f"Hora: {sent_at}\n" + ("-" * 32) + "\n"
+    )
+    for line in lines:
+        text += f"{line['qty']:g} x {line['item_name']}\n"
+        if line.get("options_summary"):
+            text += f"  - {line['options_summary']}\n"
+        if line.get("note"):
+            text += f"  ** {line['note']} **\n"
+    return text + ("-" * 32) + "\n"
 
 
 @frappe.whitelist(methods=["POST"])
@@ -571,12 +553,7 @@ def get_emitted_commands(limit=40):
         ]
         if not emitted_lines:
             continue
-        stations = sorted({
-            st.strip()
-            for it in emitted_lines
-            for st in cstr(it.get("command_station") or "Cocina General").split(",")
-            if st.strip()
-        })
+        stations = sorted({st for it in emitted_lines for st in _row_stations(frappe._dict(it))})
         emitted.append({
             "name": serialized["name"],
             "order_name": serialized["order_name"],
@@ -586,13 +563,10 @@ def get_emitted_commands(limit=40):
             "status": serialized["status"],
             "kds_status": serialized["kds_status"],
             "sent_to_kitchen_at": serialized["sent_to_kitchen_at"] or serialized["modified"],
-            "stations": stations or ["Cocina General"],
+            "stations": stations,
             "items": emitted_lines,
         })
-    return {
-        "commands": emitted,
-        "command_stations": get_command_stations(),
-    }
+    return {"commands": emitted}
 
 
 @frappe.whitelist(methods=["POST"])

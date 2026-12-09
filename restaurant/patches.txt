@@ -2,3 +2,4 @@
 
 [post_model_sync]
 restaurant.patches.v14_0.activate_restaurant_recipes
+restaurant.patches.v14_0.simplify_command_print_modes
