@@ -345,7 +345,7 @@ def update_table_status(table_name, status):
 
 
 @frappe.whitelist()
-def get_map_context(area_name=None):
+def get_map_context(area_name=None, filters=None):
     """Return areas, selected area layout, and linked tables for the floor map designer."""
     _require_authenticated_user()
     if not frappe.has_permission("Restaurant Area", "read"):
@@ -354,8 +354,12 @@ def get_map_context(area_name=None):
             frappe.PermissionError,
         )
 
+    from restaurant.location import parse_area_list_filters
+
+    list_filters = parse_area_list_filters(filters)
     areas = frappe.get_list(
         "Restaurant Area",
+        filters=list_filters,
         fields=[
             "name",
             "area_name",
@@ -372,6 +376,9 @@ def get_map_context(area_name=None):
     )
 
     selected_name = (area_name or "").strip()
+    if list_filters and selected_name not in {area["name"] for area in areas}:
+        # The sidebar filters decide which areas the designer may open.
+        selected_name = ""
     if not selected_name and areas:
         selected_name = areas[0]["name"]
 

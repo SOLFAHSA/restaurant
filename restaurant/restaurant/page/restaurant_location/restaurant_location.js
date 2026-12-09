@@ -10,13 +10,21 @@ class RestaurantLocationPage {
     constructor(wrapper) {
         this.wrapper = wrapper;
         $(wrapper).addClass("restaurant-location-page");
-        this.page = frappe.ui.make_app_page({ parent: wrapper, title: "Áreas", single_column: true });
+        this.page = frappe.ui.make_app_page({ parent: wrapper, title: "Áreas", single_column: false });
         this.root = $(frappe.render_template("restaurant_location")).appendTo(this.page.body)[0];
+        frappe.restaurant_list.setupPageHead({
+            page: this.page,
+            doctype: "Restaurant Area",
+            viewLabel: "Vista de tarjetas",
+            viewIcon: "image-view",
+            onRefresh: () => this.queueListPage(0),
+        });
         this.controls = {};
         this.dirty = false;
         this.requestId = 0;
         this.searchRequestId = 0;
         this.searchTimer = null;
+        this.listFilters = [];
         window.addEventListener("beforeunload", (event) => {
             if (this.dirty && this.wrapper.style.display !== "none") {
                 event.preventDefault();
@@ -64,6 +72,9 @@ class RestaurantLocationPage {
             : '<div class="ra-loading" role="status">Cargando áreas…</div>';
         const route = frappe.get_route();
         const name = route[1] && route[1] !== "new" ? route[1] : null;
+        // The native head and "Filter By" sidebar belong to the list; the editor keeps its own toolbar.
+        $(this.wrapper).toggleClass("ra-editor-mode", Boolean(route[1]));
+        this.page.sidebar.toggle(!route[1]);
         try {
             const response = await frappe.call({ method: "restaurant.location.get_editor_context", args: { name, for_list: route[1] ? 0 : 1 } });
             if (currentId !== this.requestId) return;
@@ -78,12 +89,28 @@ class RestaurantLocationPage {
         }
     }
 
+    async ensureSidebar() {
+        if (!this.sidebarReady) {
+            this.sidebarReady = frappe.restaurant_list.mountSidebar({
+                page: this.page,
+                doctype: "Restaurant Area",
+                onChange: (filters) => {
+                    this.listFilters = filters;
+                    if (!frappe.get_route()[1]) this.queueListPage(0);
+                },
+            });
+        }
+        return this.sidebarReady;
+    }
+
     async renderList(requestId) {
         this.listSearch = "";
-        this.pageStart = 0;
-        this.pageLength = 12;
+        this.locations = [];
         this.hasNext = false;
-        this.root.innerHTML = `<header class="ra-toolbar"><div class="ra-heading"><button class="ra-button ra-back" data-action="workspace" aria-label="Volver al restaurante">${this.symbol("back")}</button><div><h1>Áreas</h1><p>Organiza los espacios de atención de tu restaurante.</p></div></div>${this.context.can_create ? `<button class="ra-button ra-button-primary" data-action="new">${this.symbol("plus")} Nueva área</button>` : ""}</header><div class="ra-list-tools"><input class="form-control ra-list-search" type="search" maxlength="140" placeholder="Buscar área o sucursal" aria-label="Buscar área o sucursal"/><label class="ra-page-size">Por página <select class="form-control" aria-label="Áreas por página"><option value="12">12</option><option value="24">24</option><option value="48">48</option></select></label></div><div class="ra-location-grid" aria-busy="true"></div><nav class="ra-pagination" aria-label="Paginación de áreas"><span data-page-range role="status" aria-live="polite"></span><div class="ra-pagination-actions"><button class="ra-button" data-action="previous-page" disabled>Anterior</button><button class="ra-button" data-action="next-page" disabled>Siguiente</button></div></nav>`;
+        this.pageLength = this.pageLength || frappe.restaurant_list.PAGE_LENGTHS[0];
+        if (this.context.can_create) this.page.set_primary_action("Agregar Área", () => frappe.set_route("restaurant-location", "new"), "add");
+        else this.page.clear_primary_action();
+        this.root.innerHTML = `<div class="ra-list-tools"><input class="form-control ra-list-search" type="search" maxlength="140" placeholder="Buscar área o sucursal" aria-label="Buscar área o sucursal"/></div><div class="ra-location-grid" aria-busy="true"></div><div class="ra-list-paging"></div>`;
         const searchInput = this.root.querySelector(".ra-list-search");
         searchInput.addEventListener("input", () => {
             this.listSearch = searchInput.value.trim();
@@ -96,10 +123,7 @@ class RestaurantLocationPage {
                 this.queueListPage(0);
             }
         });
-        this.root.querySelector(".ra-page-size select").addEventListener("change", (event) => {
-            this.pageLength = Number(event.target.value);
-            this.queueListPage(0);
-        });
+        await this.ensureSidebar();
         await this.loadListPage(0, requestId, ++this.searchRequestId);
     }
 
@@ -112,74 +136,70 @@ class RestaurantLocationPage {
         clearTimeout(this.searchTimer);
         const requestId = this.requestId;
         const searchRequestId = ++this.searchRequestId;
-        this.pageStart = start;
-        this.setListLoading();
+        if (!start) this.setListLoading();
         if (delay) this.searchTimer = setTimeout(() => this.loadListPage(start, requestId, searchRequestId), delay);
         else this.loadListPage(start, requestId, searchRequestId);
     }
 
     setListLoading() {
-        this.listLoading = true;
-        this.hasNext = false;
         const target = this.root.querySelector(".ra-location-grid");
         if (!target) return;
         target.setAttribute("aria-busy", "true");
         target.innerHTML = frappe.leaf_loader
             ? `<div class="ra-loading">${frappe.leaf_loader.html("Cargando áreas…")}</div>`
             : '<div class="ra-loading" role="status">Cargando áreas…</div>';
-        this.root.querySelector("[data-page-range]").textContent = "Cargando…";
-        this.updateListNavigation();
     }
 
     async loadListPage(start, requestId, searchRequestId) {
         if (!this.isCurrentList(requestId, searchRequestId)) return;
-        const search = this.listSearch;
-        const pageLength = this.pageLength;
-        this.pageStart = start;
-        this.setListLoading();
+        const append = start > 0;
+        if (!append) this.setListLoading();
+        this.listLoading = true;
+        this.renderPaging();
         try {
-            const result = await frappe.call({ method: "restaurant.location.get_locations", args: { search, start, page_length: pageLength } });
+            const result = await frappe.call({
+                method: "restaurant.location.get_locations",
+                args: { search: this.listSearch, start, page_length: this.pageLength, filters: JSON.stringify(this.listFilters || []) },
+            });
             if (!this.isCurrentList(requestId, searchRequestId)) return;
-            this.locations = result.message.items;
+            this.locations = append ? this.locations.concat(result.message.items) : result.message.items;
             this.hasNext = Boolean(result.message.has_next);
-            this.pageStart = result.message.start;
-            this.pageLength = result.message.page_length;
             this.drawList();
-            this.root.querySelector("[data-page-range]").textContent = this.locations.length
-                ? `Mostrando ${this.pageStart + 1}–${this.pageStart + this.locations.length}`
-                : (this.pageStart ? "Sin resultados en esta página" : "No hay resultados");
         } catch (error) {
             if (!this.isCurrentList(requestId, searchRequestId)) return;
-            this.locations = [];
-            this.hasNext = false;
-            this.root.querySelector(".ra-location-grid").innerHTML = '<div class="ra-error" role="alert">No fue posible cargar las áreas. Comprueba tu conexión o tus permisos.<p><button class="ra-button" data-action="retry-list">Reintentar</button></p></div>';
-            this.root.querySelector("[data-page-range]").textContent = "No se pudo cargar la página";
+            if (!append) {
+                this.locations = [];
+                this.hasNext = false;
+                this.root.querySelector(".ra-location-grid").innerHTML = '<div class="ra-error" role="alert">No fue posible cargar las áreas. Comprueba tu conexión o tus permisos.<p><button class="ra-button" data-action="retry-list">Reintentar</button></p></div>';
+            }
         } finally {
             if (this.isCurrentList(requestId, searchRequestId)) {
                 this.listLoading = false;
                 this.root.querySelector(".ra-location-grid").setAttribute("aria-busy", "false");
-                this.updateListNavigation();
+                this.renderPaging();
             }
         }
     }
 
-    updateListNavigation() {
-        const previous = this.root.querySelector('[data-action="previous-page"]');
-        const next = this.root.querySelector('[data-action="next-page"]');
-        if (previous) previous.disabled = this.listLoading || this.pageStart === 0;
-        if (next) next.disabled = this.listLoading || !this.hasNext;
+    renderPaging() {
+        const target = this.root.querySelector(".ra-list-paging");
+        if (!target) return;
+        target.innerHTML = this.locations?.length
+            ? frappe.restaurant_list.pagingHtml({ pageLength: this.pageLength, showMore: this.hasNext && !this.listLoading })
+            : "";
     }
 
     drawList() {
         const records = this.locations;
         const target = this.root.querySelector(".ra-location-grid");
         if (!records.length) {
-            const laterPage = this.pageStart > 0;
-            const title = laterPage ? "No hay áreas en esta página" : (this.listSearch ? "No se encontraron áreas" : "Aún no hay áreas");
-            const hint = laterPage ? "Regresa a la página anterior para consultar las áreas disponibles." : (this.listSearch ? "Prueba con otro nombre o sucursal." : "Crea tu primera área para organizar los espacios del restaurante.");
-            target.innerHTML = `<div class="ra-empty-list">${this.symbol("terrace")}<h2>${title}</h2><p>${hint}</p>${!laterPage && !this.listSearch && this.context.can_create ? '<button class="ra-button ra-button-primary" data-action="new">Crear área</button>' : ""}</div>`;
-            const emptyIcon = target.querySelector("svg");
-            if (emptyIcon) { emptyIcon.style.width = "48px"; emptyIcon.style.height = "48px"; emptyIcon.style.color = "#3b78ff"; }
+            const filtered = Boolean(this.listSearch || this.listFilters?.length);
+            const canCreate = this.context.can_create;
+            target.innerHTML = frappe.restaurant_list.emptyStateHtml({
+                message: filtered ? "No se encontraron áreas con estos filtros. Quita los filtros para ver todas." : "Aún no has creado un área",
+                actionLabel: canCreate ? (filtered ? "Crear una nueva área" : "Crea tu primera área") : "",
+                action: "new",
+            });
             return;
         }
         target.innerHTML = records.map((record) => `<button class="ra-location-card" data-name="${this.escape(record.name)}"><span class="ra-list-icon">${this.symbol(this.iconKey(record.icon))}</span><span><strong>${this.escape(record.area_name)}</strong><small>${this.escape(record.branch)} · ${Number(record.capacity) || 0} personas</small><small class="ra-list-status ${record.status === "Inactiva" ? "is-inactive" : ""}">${this.escape(record.status || "Activa")}</small></span></button>`).join("");
@@ -531,11 +551,10 @@ class RestaurantLocationPage {
         if (location) { frappe.set_route("restaurant-location", location.dataset.name); return; }
         const actionEl = event.target.closest("[data-action]");
         const action = actionEl?.dataset.action;
-        if (action === "previous-page" && !this.listLoading && this.pageStart > 0) { this.queueListPage(Math.max(0, this.pageStart - this.pageLength)); return; }
-        if (action === "next-page" && !this.listLoading && this.hasNext) { this.queueListPage(this.pageStart + this.pageLength); return; }
-        if (action === "retry-list") { this.queueListPage(this.pageStart); return; }
+        if (action === "page-length" && !this.listLoading) { this.pageLength = Number(actionEl.dataset.value); this.queueListPage(0); return; }
+        if (action === "load-more" && !this.listLoading && this.hasNext) { this.queueListPage(this.locations.length); return; }
+        if (action === "retry-list") { this.queueListPage(0); return; }
         if (action === "new") frappe.set_route("restaurant-location", "new");
-        if (action === "workspace") this.confirmLeave(["Workspaces", "Restaurante"]);
         if (action === "cancel") this.confirmLeave(["restaurant-location"]);
         if (action === "save") this.save();
         if (action === "open-table-map" && this.doc?.name) { this.confirmLeave(["restaurant-table-map", this.doc.name]); return; }

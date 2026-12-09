@@ -40,9 +40,16 @@ class RestaurantTableMapPage {
 		this.page = frappe.ui.make_app_page({
 			parent: wrapper,
 			title: "Mapa de Mesas",
-			single_column: true,
+			single_column: false,
 		});
 		this.root = $(frappe.render_template("restaurant_table_map")).appendTo(this.page.body)[0];
+		frappe.restaurant_list.setupPageHead({
+			page: this.page,
+			doctype: "Restaurant Area",
+			viewLabel: "Vista de mapa",
+			viewIcon: "map",
+			onRefresh: () => this.confirmDiscard(() => this.loadContext(this.area ? this.area.name : null)),
+		});
 		this.mode = "design";
 		this.activeModalTab = "tables";
 		this.modalOpen = false;
@@ -54,6 +61,7 @@ class RestaurantTableMapPage {
 		this.area = null;
 		this.permissions = {};
 		this.dragState = null;
+		this.listFilters = [];
 
 		this.root.addEventListener("click", (event) => this.handleClick(event));
 		this.root.addEventListener("change", (event) => this.handleChange(event));
@@ -70,7 +78,31 @@ class RestaurantTableMapPage {
 	async show() {
 		const route = frappe.get_route();
 		const requestedArea = route[1] || (this.area ? this.area.name : null);
+		this.ensureSidebar();
 		await this.loadContext(requestedArea);
+	}
+
+	confirmDiscard(apply) {
+		if (this.dirty) {
+			frappe.confirm("Tienes cambios sin guardar en el mapa. ¿Continuar y descartarlos?", apply);
+		} else {
+			apply();
+		}
+	}
+
+	ensureSidebar() {
+		if (!this.sidebarReady) {
+			// Native "Filter By" sidebar: it narrows the areas offered in the area selector.
+			this.sidebarReady = frappe.restaurant_list.mountSidebar({
+				page: this.page,
+				doctype: "Restaurant Area",
+				onChange: (filters) => this.confirmDiscard(() => {
+					this.listFilters = filters;
+					this.loadContext(this.area ? this.area.name : null);
+				}),
+			});
+		}
+		return this.sidebarReady;
 	}
 
 	async loadContext(areaName = null) {
@@ -80,7 +112,7 @@ class RestaurantTableMapPage {
 		try {
 			const res = await frappe.call({
 				method: "restaurant.table_management.get_map_context",
-				args: { area_name: areaName },
+				args: { area_name: areaName, filters: JSON.stringify(this.listFilters) },
 			});
 			const data = res.message || {};
 			this.areas = data.areas || [];
@@ -120,15 +152,12 @@ class RestaurantTableMapPage {
 	render() {
 		if (!this.areas.length || !this.area) {
 			this.root.innerHTML = `
-				<header class="rtm-header">
-					<div class="rtm-title-group">
-						<button type="button" class="rtm-back-btn" data-action="back-workspace" aria-label="Volver al restaurante">${this.iconSvg("back")}</button>
-						<h1>Mapa de Mesas</h1>
-					</div>
-				</header>
 				<div class="rtm-empty-state">
+					${this.listFilters.length ? `
+					<h2>No hay áreas con estos filtros</h2>
+					<p>Quita los filtros del panel izquierdo para ver todas las áreas.</p>` : `
 					<h2>Aún no hay áreas registradas</h2>
-					<p>Crea primero un área o salón (por ejemplo, Salón Principal o Terraza) para diseñar su mapa de mesas.</p>
+					<p>Crea primero un área o salón (por ejemplo, Salón Principal o Terraza) para diseñar su mapa de mesas.</p>`}
 					${this.permissions.can_create_area ? '<button type="button" class="rtm-btn rtm-btn-sky" data-action="new-area">+ NUEVA ÁREA</button>' : ""}
 				</div>
 			`;
@@ -146,8 +175,6 @@ class RestaurantTableMapPage {
 		this.root.innerHTML = `
 			<header class="rtm-header">
 				<div class="rtm-title-group">
-					<button type="button" class="rtm-back-btn" data-action="back-workspace" aria-label="Volver al restaurante" title="Volver al panel de Restaurante">${this.iconSvg("back")}</button>
-					<h1>Mapa de Mesas</h1>
 					<div class="rtm-status-counters" aria-label="Resumen de estado de mesas">
 						<span class="rtm-counter-pill" title="Mesas disponibles"><span class="rtm-counter-dot" style="background:#22c55e"></span>${counts.Disponible} disponibles</span>
 						<span class="rtm-counter-pill" title="Mesas ocupadas"><span class="rtm-counter-dot" style="background:#15803d"></span>${counts.Ocupada} ocupadas</span>
@@ -324,7 +351,6 @@ class RestaurantTableMapPage {
 
 	iconSvg(name) {
 		const paths = {
-			back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
 			trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6v14h12V6"/>',
 			refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
 			save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/>',
@@ -697,10 +723,6 @@ class RestaurantTableMapPage {
 		if (!actionEl) return;
 		const action = actionEl.dataset.action;
 
-		if (action === "back-workspace") {
-			frappe.set_route("Workspaces", "Restaurante");
-			return;
-		}
 		if (action === "new-area") {
 			frappe.set_route("restaurant-location", "new");
 			return;
