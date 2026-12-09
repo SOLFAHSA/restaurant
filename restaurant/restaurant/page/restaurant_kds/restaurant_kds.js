@@ -283,23 +283,12 @@ class LeafRestaurantKDS {
             }
             return rawOrderName;
         }
-        if (/^orden\s+\d+$/i.test(rawOrderName)) {
-            const digits = String(ord.name || "").match(/(\d+)$/);
-            return digits ? String(1000 + Number(digits[1])) : rawOrderName;
-        }
         return rawOrderName || ord.name || "Pedido";
     }
 
     formatStatusNumber(ord) {
-        const rawOrderName = String(ord.order_name || "").trim();
-        if (/^\d{3,5}$/.test(rawOrderName)) {
-            return rawOrderName;
-        }
-        const digits = String(ord.name || "").match(/(\d+)$/);
-        if (digits) {
-            return String(1000 + Number(digits[1]));
-        }
-        return this.formatCardTitle(ord);
+        // The server names every account (its number of the day, table or customer): show it as is.
+        return String(ord.order_name || "").trim() || ord.name;
     }
 
     formatItemModifiers(item) {

@@ -53,27 +53,6 @@ from restaurant.pos_settings.stations import (
 )
 
 
-def _get_next_order_sequence_number():
-    """Compute the next strict +1 sequential account number from the database."""
-    rows = frappe.db.sql(
-        "SELECT name, order_name FROM `tabRestaurant Order` ORDER BY creation DESC LIMIT 200 FOR UPDATE",
-        as_dict=True,
-    )
-    max_seq = 1000
-    for r in rows:
-        m_id = re.search(r"(\d+)$", cstr(r.name or ""))
-        if m_id:
-            seq_from_id = 1000 + cint(m_id.group(1))
-            if seq_from_id > max_seq:
-                max_seq = seq_from_id
-        raw_oname = cstr(r.order_name or "").strip()
-        if re.match(r"^\d{4}$", raw_oname):
-            num_val = cint(raw_oname)
-            if 1000 <= num_val < 3000 and num_val > max_seq:
-                max_seq = num_val
-    return str(max_seq + 1)
-
-
 @frappe.whitelist(methods=["POST"])
 def save_pos_order(order):
     """Create or update a Restaurant Order and return its updated state."""
@@ -198,13 +177,9 @@ def save_pos_order(order):
     if is_waiter_only() and linked_waiter and not order_id:
         doc.waiter = linked_waiter["name"]
 
-    raw_order_name = cstr(doc.order_name or "").strip()
-    if not raw_order_name or re.match(r"^orden\s+\d{4}$", raw_order_name, flags=re.IGNORECASE):
-        if doc.restaurant_table:
-            tbl_num = frappe.db.get_value("Restaurant Table", doc.restaurant_table, "table_number") or doc.restaurant_table
-            doc.order_name = f"Mesa {tbl_num}"
-        else:
-            doc.order_name = _get_next_order_sequence_number()
+    # Old POS placeholders ("Orden 1234") count as no name: validation assigns the table or today's number.
+    if re.match(r"^orden\s+\d{4}$", cstr(doc.order_name).strip(), flags=re.IGNORECASE):
+        doc.order_name = ""
 
     if active_shift and (not order_id or not doc.pos_opening_shift):
         doc.pos_opening_shift = active_shift["name"]

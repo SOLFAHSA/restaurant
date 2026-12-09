@@ -86,7 +86,6 @@ from restaurant.orders.serialization import (  # noqa: F401
     _get_areas_with_live_tables,
 )
 from restaurant.orders.service import (  # noqa: F401
-    _get_next_order_sequence_number,
     save_pos_order,
     _dispatch_station_print_jobs,
     send_order_to_kitchen,
