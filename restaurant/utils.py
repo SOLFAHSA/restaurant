@@ -88,3 +88,35 @@ def validate_image_upload(file_url):
 		frappe.throw(_("El archivo seleccionado no es una imagen válida."))
 	if real_format != expected_format:
 		frappe.throw(_("El contenido de la imagen no coincide con su extensión."))
+
+
+LIST_PAGE_LENGTH_LIMIT = 2500
+LIST_FILTER_OPERATORS = ("=", "!=", "like", "not like", "is")
+LIST_FILTER_STANDARD_FIELDS = ("owner", "_assign", "_user_tags")
+LIST_FILTER_FIELDTYPES = ("Select", "Link", "Data", "Int", "Check")
+
+
+def parse_list_filters(doctype, filters):
+	"""Validate the filters sent by the native list sidebar; values are escaped later by DatabaseQuery."""
+	if not filters:
+		return []
+	filters = frappe.parse_json(filters)
+	if not isinstance(filters, list) or len(filters) > 20:
+		frappe.throw(_("Los filtros de la lista no tienen un formato válido."))
+	meta = frappe.get_meta(doctype)
+	clean = []
+	for row in filters:
+		if not isinstance(row, (list, tuple)) or len(row) < 4:
+			frappe.throw(_("Los filtros de la lista no tienen un formato válido."))
+		row_doctype, fieldname, operator, value = row[:4]
+		docfield = meta.get_field(fieldname) if isinstance(fieldname, str) else None
+		allowed_field = fieldname in LIST_FILTER_STANDARD_FIELDS or (
+			docfield is not None and docfield.fieldtype in LIST_FILTER_FIELDTYPES and not docfield.permlevel
+		)
+		if (
+			row_doctype != doctype or not allowed_field or operator not in LIST_FILTER_OPERATORS
+			or not isinstance(value, (str, int, float)) or len(cstr(value)) > 140
+		):
+			frappe.throw(_("Los filtros de la lista no tienen un formato válido."))
+		clean.append([doctype, fieldname, operator, value])
+	return clean
