@@ -420,8 +420,8 @@ class LeafRestaurantKDS {
     }
 
     isKdsManager() {
-        const roles = Array.isArray(frappe.user_roles) ? frappe.user_roles : [];
-        return roles.includes("Restaurant Manager") || roles.includes("System Manager") || frappe.session.user === "Administrator";
+        // Same roles the server requires (restaurant.utils.MANAGER_ROLES); the server still checks every action.
+        return frappe.user.has_role(["Restaurant Manager", "System Manager"]);
     }
 
     renderHubView() {

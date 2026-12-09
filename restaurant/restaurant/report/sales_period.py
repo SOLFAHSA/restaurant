@@ -3,8 +3,7 @@ from frappe import _
 from frappe.utils import getdate
 
 from restaurant.pos_context import _get_active_user_branch
-
-MANAGER_ROLES = ("Restaurant Manager", "System Manager")
+from restaurant.utils import MANAGER_ROLES
 
 
 def get_sales_period(filters):

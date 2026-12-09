@@ -9,6 +9,7 @@ from frappe.utils import cint, cstr
 from restaurant.utils import (
     check_readable_link as _check_readable_link,
     LIST_PAGE_LENGTH_LIMIT,
+    load_document_for_save,
     parse_list_filters,
     parse_whole_number as _whole_number,
     validate_bool_flag as _check_value,
@@ -107,26 +108,15 @@ def save_location(document):
     if document.get("doctype") not in (None, DOCTYPE):
         frappe.throw(_("El tipo de documento no corresponde a un área del restaurante."))
 
-    name = document.get("name")
-    is_new = bool(document.get("__islocal")) or not name
-    if is_new:
-        _require_create_permission()
-        doc = frappe.new_doc(DOCTYPE)
-    else:
-        doc = frappe.get_doc(DOCTYPE, name)
-        doc.check_permission("write")
-        if not document.get("modified"):
-            frappe.throw(_("Recarga el área antes de guardar los cambios."))
-        # Document.save compares this client timestamp with the current row.
-        doc.modified = document["modified"]
-
+    doc = load_document_for_save(
+        DOCTYPE, document,
+        _("Recarga el área antes de guardar los cambios."),
+        _("No tienes permiso para crear áreas del restaurante."),
+    )
     for fieldname in EDITABLE_FIELDS:
         if fieldname in document:
             doc.set(fieldname, document[fieldname])
-    if is_new:
-        doc.insert()
-    else:
-        doc.save()
+    doc.save()
     _attach_floor_image(doc)
     doc.apply_fieldlevel_read_permissions()
     return doc.as_dict()

@@ -17,6 +17,7 @@ from restaurant.pos_settings.stations import (
 from restaurant.utils import (
     LIST_PAGE_LENGTH_LIMIT,
     check_readable_link as _check_readable_link,
+    load_document_for_save,
     parse_list_filters,
     parse_whole_number as _whole_number,
     validate_bool_flag,
@@ -104,16 +105,11 @@ def save_command(document):
         document = frappe.parse_json(document)
     if not isinstance(document, dict) or document.get("doctype") not in (None, DOCTYPE):
         frappe.throw(_("Los datos de la comanda no son válidos."))
-    name = document.get("name")
-    if name:
-        doc = frappe.get_doc(DOCTYPE, name)
-        doc.check_permission("write")
-        if not document.get("modified"):
-            frappe.throw(_("Recarga la comanda antes de guardar los cambios."))
-        doc.modified = document["modified"]
-    else:
-        _require_permission("create")
-        doc = frappe.new_doc(DOCTYPE)
+    doc = load_document_for_save(
+        DOCTYPE, document,
+        _("Recarga la comanda antes de guardar los cambios."),
+        _("No tienes permiso para administrar comandas."),
+    )
     for fieldname in (
         "command_name",
         "branch",

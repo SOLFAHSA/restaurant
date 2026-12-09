@@ -11,6 +11,7 @@ from frappe.utils import cint, cstr, get_datetime, now_datetime
 from restaurant.orders.serialization import _serialize_order
 from restaurant.pos_context import _check_order_company, _get_order_company, _require_pos_user
 from restaurant.pos_settings.stations import _row_stations
+from restaurant.utils import MANAGER_ROLES, load_document_for_save
 
 DISPLAY = "Restaurant Preparation Display"
 STAGE = "Restaurant Preparation Stage"
@@ -407,17 +408,11 @@ def get_kds_state(display_name=None, station=None):
 
 
 def _editable_doc(doctype, data):
-    if data.get("name"):
-        doc = frappe.get_doc(doctype, data["name"])
-        doc.check_permission("write")
-        if not data.get("modified"):
-            frappe.throw(_("Recarga la configuración antes de guardar los cambios."))
-        doc.modified = data["modified"]
-    else:
-        if not frappe.has_permission(doctype, "create"):
-            frappe.throw(_("No tienes permiso para crear esta configuración."), frappe.PermissionError)
-        doc = frappe.new_doc(doctype)
-    return doc
+    return load_document_for_save(
+        doctype, data,
+        _("Recarga la configuración antes de guardar los cambios."),
+        _("No tienes permiso para crear esta configuración."),
+    )
 
 
 @frappe.whitelist(methods=["POST"])
@@ -662,7 +657,6 @@ def dismiss_ticket(display_name, order_name, expected_stage=None, ticket_id=None
     return _mutation_result(doc, display, ticket, eligible)
 
 
-KDS_MANAGER_ROLES = {"Restaurant Manager", "System Manager"}
 MAX_TICKETS_PER_CLEAR = 500
 
 
@@ -678,7 +672,7 @@ def clear_tickets(display_name, tickets, completed_only=1):
     completed_only = cint(completed_only)
     if len(rows) > MAX_TICKETS_PER_CLEAR:
         frappe.throw(_("Hay demasiadas órdenes para limpiar a la vez."))
-    if not completed_only and not KDS_MANAGER_ROLES.intersection(frappe.get_roles()):
+    if not completed_only and not set(MANAGER_ROLES).intersection(frappe.get_roles()):
         frappe.throw(
             _("Solo un gerente del restaurante puede limpiar órdenes que siguen en preparación."),
             frappe.PermissionError,
