@@ -12,6 +12,7 @@ from restaurant.pos_auth import (
     is_waiter_only,
 )
 from restaurant.pos_context import _get_active_user_branch, _get_order_company
+from restaurant.pos_settings.stations import _row_stations
 
 
 def build_order_serialization_context(docs):
@@ -145,7 +146,7 @@ def _serialize_order(doc, serial_ctx=None):
             "options_summary": row.options_summary or "",
             "selected_options": selected_options,
             "note": row.note or "",
-            "command_station": row.command_station or "Cocina General",
+            "command_station": ", ".join(_row_stations(row)),
             "kds_status": row.kds_status or "Pendiente",
             "is_cancelled": cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado",
             "cancelled_qty": flt(getattr(row, "cancelled_qty", 0)),

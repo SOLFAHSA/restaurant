@@ -472,3 +472,40 @@ def prevent_managed_recipe_deletion(doc, method=None):
     """Keep saved configuration and option references intact in native deletion."""
     if cint(doc.get("restaurant_managed")):
         frappe.throw(_("La receta de Restaurante se conserva como configuración. Desactiva su casilla en el producto en lugar de eliminar el paquete."))
+
+
+def get_kitchen_recipes(item_codes):
+    """Components of each active recipe, in the unit the recipe was written in, keyed by dish item code."""
+    item_codes = sorted({code for code in item_codes or [] if code})
+    if not item_codes:
+        return {}
+    bundles = frappe.get_all(
+        "Product Bundle", filters={"new_item_code": ["in", item_codes], "disabled": 0},
+        fields=["name", "new_item_code"], limit_page_length=0,
+    )
+    if not bundles:
+        return {}
+    dish_by_bundle = {bundle.name: bundle.new_item_code for bundle in bundles}
+    meta = frappe.get_meta("Product Bundle Item")
+    input_fields = [f for f in ("restaurant_input_uom", "restaurant_input_factor") if meta.has_field(f)]
+    rows = frappe.get_all(
+        "Product Bundle Item",
+        filters={"parent": ["in", list(dish_by_bundle)], "parenttype": "Product Bundle"},
+        fields=["parent", "item_code", "qty", "uom", *input_fields],
+        order_by="parent asc, idx asc", limit_page_length=0,
+    )
+    names = dict(frappe.get_all(
+        "Item", filters={"name": ["in", list({row.item_code for row in rows})]},
+        fields=["name", "item_name"], as_list=True, limit_page_length=0,
+    ))
+    recipes = {}
+    for row in rows:
+        # Same conversion as the recipe editor: the kitchen sees the quantity as it was written.
+        uom, factor = _snapshot_unit(row, row.uom or "")
+        recipes.setdefault(dish_by_bundle[row.parent], []).append({
+            "item_name": names.get(row.item_code) or row.item_code,
+            "qty": float(Decimal(str(row.qty or 0)) / factor),
+            "uom": uom,
+        })
+    return recipes
+

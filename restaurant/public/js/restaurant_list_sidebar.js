@@ -88,15 +88,30 @@
         },
 
         // Native page head actions, as in any LEAF DocType list: view switcher, refresh and "..." menu.
-        setupPageHead({ page, doctype, viewLabel, viewIcon, onRefresh }) {
+        async setupPageHead({ page, doctype, viewLabel, viewIcon, onRefresh }) {
             const views = page.add_custom_button_group(viewLabel, viewIcon);
             page.add_custom_menu_item(views, "Vista de lista", () => frappe.set_route("List", doctype), true, null, "list");
             page.add_custom_menu_item(views, "Vista de reporte", () => frappe.set_route("List", doctype, "Report"), true, null, "small-file");
             page.add_action_icon("refresh", onRefresh, "", "Actualizar");
-            page.add_menu_item("Alternar barra lateral", () => page.wrapper.find(".sidebar-toggle-btn").first().click(), true);
-            if (frappe.model.can_import(doctype)) {
-                page.add_menu_item("Importar", () => frappe.set_route("List", "Data Import", { reference_doctype: doctype }), true);
-            }
+            await frappe.require("list.bundle.js");
+            await frappe.model.with_doctype(doctype);
+            // Reuse Frappe's own list menu so labels, permissions and shortcuts stay identical to native lists.
+            const host = Object.assign(Object.create(frappe.views.ListView.prototype), {
+                doctype,
+                page,
+                meta: frappe.get_meta(doctype),
+                hide_sidebar: false,
+                list_view_settings: {},
+                refresh_columns: (meta, settings) => { host.list_view_settings = settings || {}; onRefresh(); },
+                // Native CSS only hides the sidebar on List/ routes; these pages use their own toggle button.
+                toggle_side_bar: () => page.wrapper.find(".sidebar-toggle-btn").first().click(),
+            });
+            // Same load as the native list: missing settings become an empty object.
+            host.list_view_settings = (await frappe.xcall("frappe.desk.listview.get_list_settings", { doctype }).catch(() => null)) || {};
+            host.get_menu_items().forEach((item) => {
+                if (item.condition && item.condition() === false) return;
+                page.add_menu_item(item.label, item.action, item.standard, item.shortcut);
+            });
         },
 
         emptyStateHtml({ message, actionLabel, action }) {

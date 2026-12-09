@@ -60,7 +60,6 @@ from restaurant.pos_settings.stations import (  # noqa: F401
     _resolve_command_map,
     _row_stations,
     get_command_stations,
-    get_command_configs,
     get_order_presets,
 )
 from restaurant.catalog.taxes import (  # noqa: F401
@@ -255,7 +254,9 @@ def get_pos_bootstrap(area_name=None):
     active_price_list = (
         default_profile.selling_price_list if default_profile else "Venta estándar"
     )
-    categories, items = _get_catalog_for_pos(active_price_list, allowed_categories=allowed_cats, company=company)
+    categories, items = _get_catalog_for_pos(
+        active_price_list, allowed_categories=allowed_cats, company=company, branch=active_branch
+    )
     areas = _get_areas_with_live_tables(branch=active_branch, company=company)
 
     waiter_filters = {"designation": "Mesero", "status": "Active"}
@@ -399,8 +400,7 @@ def get_pos_bootstrap(area_name=None):
         "price_lists": price_lists,
         "modes_of_payment": modes_of_payment,
         "orders": orders,
-        "command_stations": get_command_stations(),
-        "command_configs": get_command_configs(),
+        "command_stations": get_command_stations(active_branch),
         "presets": get_order_presets(),
         "idle_wallpaper": get_pos_idle_settings(),
         "rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",

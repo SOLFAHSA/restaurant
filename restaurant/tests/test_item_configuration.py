@@ -10,6 +10,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from restaurant.item_configuration import (
     get_configuration,
+    get_kitchen_recipes,
     save_option_group,
     save_recipe,
 )
@@ -173,6 +174,16 @@ class TestItemConfiguration(FrappeTestCase):
         self.assertEqual(loaded["uom"], self.ounce)
         self.assertEqual(loaded["item_name"], ingredient.item_name)
         self.assertAlmostEqual(loaded["qty"], 8, places=5)
+
+    def test_kitchen_recipe_uses_the_unit_the_recipe_was_written_in(self):
+        item = self.make_item(restaurant_recipe_enabled=1)
+        ingredient = self.make_ingredient()
+        save_recipe(item.name, self.recipe_rows(ingredient, 8, self.ounce), self.item_modified(item))
+        [component] = get_kitchen_recipes([item.name, ingredient.name, None])[item.name]
+        self.assertEqual((component["item_name"], component["uom"]), (ingredient.item_name, self.ounce))
+        self.assertAlmostEqual(component["qty"], 8, places=5)
+        frappe.db.set_value("Product Bundle", self.bundle_for(item).name, "disabled", 1)
+        self.assertEqual(get_kitchen_recipes([item.name]), {})
 
     def test_recipe_accepts_stock_unit_without_guessing_another_conversion(self):
         item = self.make_item(restaurant_recipe_enabled=1)

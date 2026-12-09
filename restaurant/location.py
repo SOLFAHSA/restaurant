@@ -8,6 +8,8 @@ from frappe.utils import cint, cstr
 
 from restaurant.utils import (
     check_readable_link as _check_readable_link,
+    LIST_PAGE_LENGTH_LIMIT,
+    parse_list_filters,
     parse_whole_number as _whole_number,
     validate_bool_flag as _check_value,
     validate_image_upload,
@@ -25,7 +27,7 @@ AREA_STATUSES = ("Activa", "Inactiva")
 AREA_ICONS = ("Terraza", "Salón", "Barra", "Jardín")
 EDITABLE_FIELDS = (
     "area_name", "branch", "display_order", "capacity", "status",
-    "description", "image", "icon", "printer", "waiter",
+    "description", "image", "icon", "waiter",
     "allow_open_accounts", "color", "notes", "floor_background",
 )
 
@@ -59,38 +61,6 @@ def get_editor_context(name=None, for_list=False):
     }
 
 
-LIST_PAGE_LENGTH_LIMIT = 2500
-LIST_FILTER_OPERATORS = ("=", "!=", "like", "not like", "is")
-LIST_FILTER_STANDARD_FIELDS = ("owner", "_assign", "_user_tags")
-LIST_FILTER_FIELDTYPES = ("Select", "Link", "Data", "Int", "Check")
-
-
-def parse_area_list_filters(filters):
-    """Validate the filters sent by the native list sidebar; values are escaped later by DatabaseQuery."""
-    if not filters:
-        return []
-    filters = frappe.parse_json(filters)
-    if not isinstance(filters, list) or len(filters) > 20:
-        frappe.throw(_("Los filtros de áreas no tienen un formato válido."))
-    meta = frappe.get_meta(DOCTYPE)
-    clean = []
-    for row in filters:
-        if not isinstance(row, (list, tuple)) or len(row) < 4:
-            frappe.throw(_("Los filtros de áreas no tienen un formato válido."))
-        doctype, fieldname, operator, value = row[:4]
-        docfield = meta.get_field(fieldname) if isinstance(fieldname, str) else None
-        allowed_field = fieldname in LIST_FILTER_STANDARD_FIELDS or (
-            docfield is not None and docfield.fieldtype in LIST_FILTER_FIELDTYPES
-        )
-        if (
-            doctype != DOCTYPE or not allowed_field or operator not in LIST_FILTER_OPERATORS
-            or not isinstance(value, (str, int, float)) or len(cstr(value)) > 140
-        ):
-            frappe.throw(_("Los filtros de áreas no tienen un formato válido."))
-        clean.append([DOCTYPE, fieldname, operator, value])
-    return clean
-
-
 @frappe.whitelist()
 def get_locations(search="", start=0, page_length=20, filters=None):
     """Return a bounded page using native role and user permission filters."""
@@ -105,7 +75,7 @@ def get_locations(search="", start=0, page_length=20, filters=None):
     size = _whole_number(page_length, _("Tamaño de página"), 1)
     if size > LIST_PAGE_LENGTH_LIMIT:
         frappe.throw(_("El tamaño de página no puede superar 2500 áreas."))
-    list_filters = parse_area_list_filters(filters)
+    list_filters = parse_list_filters(DOCTYPE, filters)
 
     # Preserve native Frappe LIKE semantics; values are escaped by DatabaseQuery.
     pattern = "%" + search + "%"
@@ -209,8 +179,6 @@ def validate_area(doc, method=None):
         frappe.throw(_("El color de referencia debe tener el formato #22C55E."))
 
     _check_readable_link("Branch", doc.branch)
-    if doc.printer:
-        _check_readable_link("Network Printer Settings", doc.printer)
     if doc.waiter:
         waiter = _check_readable_link("Employee", doc.waiter)
         if waiter.status != "Active" or waiter.designation != "Mesero":

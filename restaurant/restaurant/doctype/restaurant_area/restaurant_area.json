@@ -20,7 +20,6 @@
   "image",
   "icon",
   "operational_settings",
-  "printer",
   "waiter",
   "allow_open_accounts",
   "color",
@@ -99,12 +98,6 @@
    "fieldname": "operational_settings",
    "fieldtype": "Section Break",
    "label": "Configuración operativa"
-  },
-  {
-   "fieldname": "printer",
-   "fieldtype": "Link",
-   "label": "Impresora asignada",
-   "options": "Network Printer Settings"
   },
   {
    "fieldname": "waiter",

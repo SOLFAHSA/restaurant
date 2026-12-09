@@ -11,6 +11,7 @@ from frappe.utils import flt, now_datetime
 from frappe.utils.password import set_encrypted_password
 
 from restaurant import cash_count, commands, kds, location, pos, table_management
+from restaurant.pos_settings.stations import PRINT_MODE_SCREEN
 from restaurant.setup import (
     ensure_link_permissions,
     ensure_restaurant_roles,
@@ -223,9 +224,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             cmd_name = commands.save_command({
                 "command_name": f"Comanda-{code}-{self.suffix}",
                 "branch": branch,
-                "print_mode": "Impresora de red directa (ESC/POS IP:Puerto)",
-                "printer_ip": f"127.0.0.{len(branches_ctx) + 10}",
-                "printer_port": 9100,
+                "print_mode": PRINT_MODE_SCREEN,
                 "auto_print_on_send": 1,
                 "enabled": 1,
                 "groups": [{"item_group": grp_food}, {"item_group": grp_drink}],

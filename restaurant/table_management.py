@@ -7,6 +7,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from restaurant.utils import parse_list_filters
+
 HEX_COLOR_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
 ALLOWED_SHAPES = (
     "Cuadrada",
@@ -354,9 +356,7 @@ def get_map_context(area_name=None, filters=None):
             frappe.PermissionError,
         )
 
-    from restaurant.location import parse_area_list_filters
-
-    list_filters = parse_area_list_filters(filters)
+    list_filters = parse_list_filters("Restaurant Area", filters)
     areas = frappe.get_list(
         "Restaurant Area",
         filters=list_filters,

@@ -387,7 +387,8 @@ class TestPreparationDisplay(FrappeTestCase):
         payload["items"].append({"item_code": self.items[0], "qty": 1, "base_rate": 100})
         saved = save_pos_order(payload)["order"]
         self.assertIsNone(self.order_state(order))
-        send_order_to_kitchen(order.name)
+        sent = send_order_to_kitchen(order.name)
+        self.assertEqual((sent["send_number"], sent["reprint"]), (1, False))
         state = self.order_state(order)
         self.assertEqual(state["stage_index"], 0)
         self.assertEqual([row["name"] for row in state["items"]], [saved["items"][-1]["name"]])
@@ -397,7 +398,8 @@ class TestPreparationDisplay(FrappeTestCase):
         order = self.make_order()
         self.complete(order)
         frappe.db.set_value("Restaurant Order", order.name, "kds_status", "Entregado")
-        send_order_to_kitchen(order.name, include_sent=1)
+        reprinted = send_order_to_kitchen(order.name, include_sent=1)
+        self.assertEqual((reprinted["send_number"], reprinted["reprint"]), (1, True))
         self.assertEqual(frappe.db.get_value("Restaurant Order", order.name, "kds_status"), "Entregado")
         self.assertEqual(self.order_state(order)["stage_index"], 2)
 
