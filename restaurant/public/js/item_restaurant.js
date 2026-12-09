@@ -214,6 +214,16 @@ class RestaurantItemEditor {
             replaces_item: row.replaces_item, qty: row.qty, uom: row.uom,
             additional_amount: row.additional_amount, is_default: row.is_default,
         }));
+        // Picking a product names the option after it and makes it an extra that moves stock.
+        const fillOption = async (grid_row, code) => {
+            const previous = grid_row.doc._product_name || "";
+            const name = code ? (await frappe.db.get_value("Item", code, "item_name"))?.message?.item_name || code : "";
+            if (!grid_row.doc.option_label || grid_row.doc.option_label === previous) grid_row.doc.option_label = name;
+            grid_row.doc._product_name = name;
+            if (code && (!grid_row.doc.effect || grid_row.doc.effect === "Solo indicación")) grid_row.doc.effect = "Agregar componente";
+            grid_row.refresh_field("option_label");
+            grid_row.refresh_field("effect");
+        };
         const dialog = new frappe.ui.Dialog({
             title: group.name ? "Editar grupo de opciones" : "Nuevo grupo de opciones",
             size: "extra-large",
@@ -223,12 +233,12 @@ class RestaurantItemEditor {
                 { fieldname: "max_selections", fieldtype: "Int", label: "Máximo de selecciones", reqd: 1, default: group.max_selections ?? 1 },
                 { fieldname: "currency", fieldtype: "Link", options: "Currency", label: "Moneda de los adicionales", reqd: 1, default: group.currency || this.context.currency || "" },
                 { fieldname: "disabled", fieldtype: "Check", label: "Grupo inactivo", default: group.disabled || 0 },
-                { fieldname: "help", fieldtype: "HTML", options: '<p>Pulsa Añadir fila para definir cada alternativa y elegir su efecto. Solo indicación guarda una preferencia sin ingredientes. Sustituir componente reemplaza un ingrediente de la receta; Agregar componente suma un extra; Incluir en combo vincula un platillo o bebida elegible dentro de un menú combinado. El adicional puede ser cero o positivo.</p>' },
-                { fieldname: "options", fieldtype: "Table", label: "Opciones disponibles", in_place_edit: false, reqd: 1, data: rows, fields: [
-                    { fieldname: "option_label", fieldtype: "Data", label: "Opción", reqd: 1, in_list_view: 1, columns: 4 },
-                    { fieldname: "effect", fieldtype: "Select", label: "Efecto", options: "Solo indicación\nSustituir componente\nAgregar componente\nIncluir en combo", reqd: 1, default: "Solo indicación", in_list_view: 1, columns: 3 },
-                    { fieldname: "additional_amount", fieldtype: "Currency", options: "currency", label: "Adicional", default: 0, in_list_view: 1, columns: 3 },
-                    { fieldname: "item_code", fieldtype: "Link", options: "Item", label: "Ingrediente, extra o platillo", get_query: () => ({ filters: { disabled: 0, has_variants: 0, is_fixed_asset: 0 } }) },
+                { fieldname: "help", fieldtype: "HTML", options: '<p>Pulsa Añadir fila y escribe en la celda Producto para buscarlo en el catálogo: el nombre de la opción se llena solo y puedes cambiarlo. Agregar componente es un extra que descuenta su producto del inventario al facturar; Incluir en combo vincula un platillo o bebida de un menú combinado; Sustituir componente reemplaza un ingrediente de la receta; Solo indicación guarda una preferencia sin producto (deja Producto vacío). El adicional puede ser cero o positivo.</p>' },
+                { fieldname: "options", fieldtype: "Table", label: "Opciones disponibles", in_place_edit: true, reqd: 1, data: rows, fields: [
+                    { fieldname: "item_code", fieldtype: "Link", options: "Item", label: "Producto", in_list_view: 1, columns: 3, get_query: () => ({ filters: { disabled: 0, has_variants: 0, is_fixed_asset: 0 } }), onchange() { const grid_row = this.grid?.grid_rows_by_docname?.[this.doc?.name] || this.grid_row; if (grid_row) fillOption(grid_row, this.get_value ? this.get_value() : this.doc.item_code); } },
+                    { fieldname: "option_label", fieldtype: "Data", label: "Opción", reqd: 1, in_list_view: 1, columns: 3 },
+                    { fieldname: "effect", fieldtype: "Select", label: "Efecto", options: "Solo indicación\nSustituir componente\nAgregar componente\nIncluir en combo", reqd: 1, default: "Agregar componente", in_list_view: 1, columns: 2 },
+                    { fieldname: "additional_amount", fieldtype: "Currency", options: "currency", label: "Adicional", default: 0, in_list_view: 1, columns: 2 },
                     { fieldname: "replaces_item", fieldtype: "Link", options: "Item", label: "Componente que sustituye", get_query: () => ({ filters: { name: ["in", (this.context.recipe.rows || []).map(row => row.item_code)] } }) },
                     { fieldname: "qty", fieldtype: "Float", label: "Cantidad", precision: 6 },
                     { fieldname: "uom", fieldtype: "Link", options: "UOM", label: "Unidad" },
