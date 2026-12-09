@@ -150,7 +150,8 @@ def _read_displays_batch(stage_by_name, active_branch=None):
 
 def _eligible_items(doc, display, station=None):
     if (
-        doc.status not in ("En curso", "Facturada")
+        (display["branch"] and doc.get("branch") != display["branch"])
+        or doc.status not in ("En curso", "Facturada")
         or cint(doc.docstatus) == 2
         or doc.kds_status == "Sin enviar"
         or (display["pos_profiles"] and doc.pos_profile not in display["pos_profiles"])
@@ -412,7 +413,7 @@ def save_display(data):
     _require_pos_user()
     data = _parse_data(data)
     doc = _editable_doc(DISPLAY, data)
-    for field in ("display_name", "description", "enabled", "auto_clear", "auto_clear_minutes"):
+    for field in ("display_name", "description", "branch", "enabled", "auto_clear", "auto_clear_minutes"):
         if field in data:
             doc.set(field, data[field])
     for field, link_field in (("pos_profiles", "pos_profile"), ("item_groups", "item_group"), ("stages", "stage")):

@@ -460,7 +460,7 @@ class LeafRestaurantKDS {
             <button type="button" class="rkds-top-btn" data-kds-action="open-hub">Volver</button>
         </div></header><main class="rkds-hub-container"><section class="rkds-config-sheet">
             <div class="rkds-config-name-block" data-config-control="display_name"></div>
-            <div data-config-control="description"></div><div class="rkds-config-grid">
+            <div data-config-control="description"></div><div data-config-control="branch"></div><div class="rkds-config-grid">
                 <div class="rkds-config-col"><div data-config-control="pos_profiles"></div><div data-config-control="item_groups"></div><div data-config-control="stages"></div>
                     <p class="text-muted">Selecciona las etapas en orden: preparación → entrega → completada. Al marcar todos los platillos se avanza automáticamente.</p>
                 </div><div class="rkds-config-col"><div data-config-control="auto_clear"></div><div data-config-control="auto_clear_minutes"></div>
@@ -475,6 +475,7 @@ class LeafRestaurantKDS {
         const definitions = [
             {fieldname:"display_name",fieldtype:"Data",label:"Nombre",reqd:1},
             {fieldname:"description",fieldtype:"Small Text",label:"Descripción"},
+            {fieldname:"branch",fieldtype:"Link",options:"Branch",label:"Sucursal",description:"Solo muestra las órdenes de esta sucursal. Vacío: todas las sucursales."},
             {fieldname:"pos_profiles",fieldtype:"MultiSelectPills",label:"Puntos de venta",description:"Vacío: todos los puntos de venta",get_data:txt=>frappe.db.get_link_options("POS Profile",txt)},
             {fieldname:"item_groups",fieldtype:"MultiSelectPills",label:"Categorías de producto",description:"Vacío: todas las categorías",get_data:txt=>frappe.db.get_link_options("Item Group",txt)},
             {fieldname:"stages",fieldtype:"MultiSelectPills",label:"Etapas de preparación",reqd:1,description:"Selecciona al menos tres etapas, en el orden de trabajo.",get_data:()=> (this.stagesCatalog || []).map(stage=>({value:stage.name,label:stage.stage_name}))},

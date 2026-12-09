@@ -29,7 +29,7 @@ class TestKitchenTimesReport(TestCase):
 
     def test_only_starts_for_matching_screen_and_new_active_batch(self):
         order = frappe._dict(name="order", branch="Centro", sent_to_kitchen_at="2026-11-29 17:10:00")
-        displays = [{"name": "Main", "branch": "Centro"}, {"name": "Other", "branch": "Norte"}]
+        displays = [{"name": "Main", "branch": "Centro"}]
         eligible = [frappe._dict(name="NEW"), frappe._dict(name="OLD")]
         kds = Mock(DISPLAY="Restaurant Preparation Display")
         kds._enabled_displays.return_value = displays
@@ -47,8 +47,6 @@ class TestKitchenTimesReport(TestCase):
             start.assert_not_called()
             kitchen_timing.record_kitchen_send(order, {"NEW"})
         start.assert_called_once_with("base-ticket", "Main", order, order.sent_to_kitchen_at)
-        # The screen of another branch is never routed.
-        self.assertEqual([call.args[1]["name"] for call in kds._ticket_contexts.call_args_list], ["Main", "Main"])
 
     def test_completion_uses_original_start_and_cleared_unfinished_is_abandoned(self):
         ticket = frappe._dict(name="ticket", completed_at=None, cleared_at=None)

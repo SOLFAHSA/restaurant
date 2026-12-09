@@ -574,3 +574,37 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertEqual([stage["name"] for stage in screen["stages"]], reordered)
         private = kds._display_data(frappe.get_doc("Restaurant Preparation Display", display), check_permission=False)
         self.assertEqual([stage["name"] for stage in private["stages"]], reordered)
+
+    def test_screen_of_a_branch_shows_and_routes_only_that_branch(self):
+        self.make_table("KDS-A")
+        branch = frappe.db.get_value("Restaurant Area", self.test_area, "branch")
+        other_branch = frappe.get_doc({"doctype": "Branch", "branch": "_Test KDS B " + self.suffix}).insert().name
+        branch_display = self.make_display(branch=branch)
+        self.assertEqual(frappe.db.get_value("Restaurant Preparation Display", branch_display, "branch"), branch)
+        own = self.make_order(restaurant_area=self.test_area)
+        other = self.make_order()
+        frappe.db.set_value("Restaurant Order", other.name, "branch", other_branch, update_modified=False)
+        other.reload()
+        with patch("restaurant.pos_context._get_active_user_branch", return_value=""):
+            state = kds.get_kds_state(display_name=branch_display)
+            shown = {row["name"] for row in state["orders"]}
+            self.assertIn(own.name, shown)
+            self.assertNotIn(other.name, shown)
+            screen = next(row for row in state["displays"] if row["name"] == branch_display)
+            self.assertEqual(screen["branch"], branch)
+            # A screen without branch still serves every branch.
+            general = {row["name"] for row in kds.get_kds_state(display_name=self.display)["orders"]}
+            self.assertTrue({own.name, other.name} <= general)
+        with self.assertRaises(frappe.ValidationError):
+            kds.toggle_item(
+                display_name=branch_display, order_name=other.name, item_name=other.items[0].name,
+                expected_stage=self.stages[0],
+            )
+        kds._capture_enabled_screen_tickets(other)
+        self.assertFalse(frappe.db.exists("Restaurant Preparation Ticket", {
+            "preparation_display": branch_display, "restaurant_order": other.name,
+        }))
+
+    def test_screen_branch_must_exist(self):
+        with self.assertRaises(frappe.ValidationError):
+            self.make_display(branch="Sucursal inexistente " + self.suffix)
