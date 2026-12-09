@@ -255,52 +255,6 @@
     gap: 18px;
 }
 
-.rkds-stages-table-wrap {
-    flex: 1 1 auto;
-    background: #ffffff;
-    padding: 0;
-    overflow-y: auto;
-}
-
-.rkds-stages-table {
-    width: 100%;
-    border-collapse: collapse;
-    color: #111827;
-    font-size: 13.5px;
-}
-
-.rkds-stages-table th {
-    text-align: left;
-    padding: 12px 16px;
-    background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
-    color: #374151;
-    font-weight: 700;
-}
-
-.rkds-stages-table td {
-    padding: 12px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #ffffff;
-}
-
-.rkds-stages-table tbody tr {
-    cursor: pointer;
-}
-
-.rkds-stages-table tbody tr:hover td {
-    background: #f9fafb;
-}
-
-.rkds-stage-color-dot {
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: 1px solid rgba(15, 23, 42, 0.15);
-    vertical-align: middle;
-}
-
 /* ==========================================================================
    Customer Order Status Screen ("Casi lista" | "Lista") — White Background
    ========================================================================== */
@@ -969,10 +923,6 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
     }
-
-    .rkds-stages-table-wrap {
-        overflow: auto;
-    }
 }
 
 /* ==========================================================================
@@ -992,8 +942,6 @@
 [data-theme="dark"] .rkds-card,
 [data-theme="dark"] .rkds-hub-card,
 [data-theme="dark"] .rkds-config-sheet,
-[data-theme="dark"] .rkds-stages-table-wrap,
-[data-theme="dark"] .rkds-stages-table td,
 [data-theme="dark"] .rkds-customer-status-screen,
 [data-theme="dark"] .rkds-customer-col.is-almost-ready {
     background: var(--fg-color);
@@ -1002,7 +950,6 @@
 }
 
 [data-theme="dark"] .rkds-card-header,
-[data-theme="dark"] .rkds-stages-table th,
 [data-theme="dark"] .rkds-customer-col.is-ready-now,
 [data-theme="dark"] .rkds-side-clear {
     background: var(--control-bg);
@@ -1028,8 +975,7 @@
 [data-theme="dark"] .rkds-stage-tab.is-active,
 [data-theme="dark"] .rkds-item-row.is-clickable:hover,
 [data-theme="dark"] .rkds-side-item:hover,
-[data-theme="dark"] .rkds-side-title.is-filter:hover,
-[data-theme="dark"] .rkds-stages-table tbody tr:hover td {
+[data-theme="dark"] .rkds-side-title.is-filter:hover {
     background: var(--fg-hover-color);
 }
 

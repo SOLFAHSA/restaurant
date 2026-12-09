@@ -429,19 +429,6 @@ def save_display(data):
     return _display_data(doc)
 
 
-@frappe.whitelist(methods=["POST"])
-def save_stage(data):
-    """Persist stage colors and alerts; the controller validates every entry path."""
-    _require_pos_user()
-    data = _parse_data(data)
-    doc = _editable_doc(STAGE, data)
-    for field in ("stage_name", "color", "alert_minutes"):
-        if field in data:
-            doc.set(field, data[field])
-    doc.save()
-    return _stage_data(doc)
-
-
 def _locked_context(display_name, order_name, ticket_id=None):
     _require_pos_user()
     if any(not isinstance(name, str) or not name.strip() or len(name) > 140 for name in (display_name, order_name)):

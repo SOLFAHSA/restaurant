@@ -12,7 +12,9 @@ from restaurant.pos import (
     _get_order_company, _serialize_order, pay_and_invoice_order, save_pos_order, send_order_to_kitchen,
     split_order, transfer_order_table,
 )
-from restaurant.tests.fixtures import ensure_restaurant_test_baseline, existing_invoice_name, item_tax_rows
+from restaurant.tests.fixtures import (
+    ensure_restaurant_test_baseline, existing_invoice_name, item_tax_rows, make_preparation_stage,
+)
 
 
 def checkout_payment(order):
@@ -62,9 +64,7 @@ class TestPreparationDisplay(FrappeTestCase):
             "item_name": "Platillo de prueba " + str(index), "item_group": group,
             "stock_uom": stock_uom, "is_stock_item": 0, "is_sales_item": 1, "taxes": item_tax_rows(),
         }).insert().name for index, group in enumerate(self.groups)]
-        self.stages = [kds.save_stage({
-            "stage_name": label + " " + self.suffix, "color": color, "alert_minutes": minutes,
-        })["name"] for label, color, minutes in (
+        self.stages = [make_preparation_stage(label + " " + self.suffix, color, minutes) for label, color, minutes in (
             ("Preparación", "#9CA3AF", 10), ("Entrega", "#3B82F6", 5),
             ("Completado", "#22C55E", 0),
         )]
@@ -304,9 +304,9 @@ class TestPreparationDisplay(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError):
             self.make_display(stages=[self.stages[0]] * 3)
         with self.assertRaises(frappe.ValidationError):
-            kds.save_stage({"stage_name": "Color inválido " + self.suffix, "color": "red;position:fixed"})
+            make_preparation_stage("Color inválido " + self.suffix, "red;position:fixed")
         with self.assertRaises(frappe.ValidationError):
-            kds.save_stage({"stage_name": "Tiempo inválido " + self.suffix, "alert_minutes": -1})
+            make_preparation_stage("Tiempo inválido " + self.suffix, alert_minutes=-1)
 
     def test_guest_and_nonoperational_roles_are_denied(self):
         for user, roles in (("Guest", ["System Manager"]), ("kds-reader@example.invalid", ["All"])):
@@ -352,11 +352,8 @@ class TestPreparationDisplay(FrappeTestCase):
         order = self.make_order()
         self.mark(order, 0)
         stage = frappe.get_doc("Restaurant Preparation Stage", self.stages[0])
-        kds.save_stage({
-            "name": stage.name, "modified": str(stage.modified),
-            "stage_name": "Preparación modificada " + self.suffix,
-            "color": "#112233", "alert_minutes": 99,
-        })
+        stage.update({"stage_name": "Preparación modificada " + self.suffix, "color": "#112233", "alert_minutes": 99})
+        stage.save()
         state = self.order_state(order)
         self.assertEqual(state["stages"][0]["color"], "#9CA3AF")
         self.assertEqual(state["stages"][0]["alert_minutes"], 10)
@@ -560,12 +557,6 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertIsNotNone(state)
         self.assertEqual(state["stage_index"], 0)
         self.assertEqual(state["completed_item_names"], [])
-
-    def test_stage_from_the_screen_catalog_can_be_edited(self):
-        # The page edits a stage with the timestamp the catalog sent; without it every edit was rejected.
-        stage = next(row for row in kds.get_kds_state(self.display)["stages_catalog"] if row["name"] == self.stages[1])
-        saved = kds.save_stage({**stage, "stage_name": "Entrega editada " + self.suffix})
-        self.assertEqual(saved["stage_name"], "Entrega editada " + self.suffix)
 
     def test_screen_keeps_its_stage_order(self):
         reordered = [self.stages[2], self.stages[0], self.stages[1]]

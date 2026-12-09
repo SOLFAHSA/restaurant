@@ -159,7 +159,6 @@ class TestPosStartup(FrappeTestCase):
             '"toggle_item"',
             '"dismiss_ticket"',
             '"save_display"',
-            '"save_stage"',
         ):
             with self.subTest(token=token):
                 self.assertIn(token, kds_page["script"])

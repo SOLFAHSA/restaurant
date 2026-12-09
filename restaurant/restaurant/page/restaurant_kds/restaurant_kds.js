@@ -66,7 +66,7 @@ class LeafRestaurantKDS {
         const routeOptions = frappe.route_options || {};
         frappe.route_options = null;
         const allowedViews = this.isKdsManager()
-            ? ["hub", "preparation", "status-screen", "config", "stages-list"]
+            ? ["hub", "preparation", "status-screen", "config"]
             : ["hub", "preparation", "status-screen"];
         if (routeOptions.view && allowedViews.includes(routeOptions.view)) {
             this.viewMode = routeOptions.view;
@@ -405,11 +405,6 @@ class LeafRestaurantKDS {
             this.bindEvents();
             return;
         }
-        if (this.viewMode === "stages-list") {
-            this.shell.innerHTML = this.renderStagesListView();
-            this.bindEvents();
-            return;
-        }
         if (this.viewMode === "status-screen") {
             this.shell.innerHTML = this.renderOrderStatusView();
             this.bindEvents();
@@ -506,32 +501,6 @@ class LeafRestaurantKDS {
         if(await this.callMutation("save_display",{data:JSON.stringify(data)},false)){
             this.editingNewDisplay=false; this.viewMode="hub"; await this.refreshOrders();
         }
-    }
-
-    renderStagesListView() {
-        return `<header class="rkds-hub-topbar"><div class="rkds-hub-topbar-left">
-            <button type="button" class="rkds-admin-new-btn" data-kds-action="new-stage">Nuevo</button><span class="rkds-hub-page-title">Etapas de preparación</span>
-        </div><button type="button" class="rkds-top-btn" data-kds-action="open-hub">Volver</button></header>
-        <main class="rkds-stages-table-wrap"><table class="rkds-stages-table">
-            <thead><tr><th>Nombre</th><th>Color</th><th>Temporizador (min)</th><th>Pantallas de preparación</th></tr></thead>
-            <tbody>${(this.stagesCatalog || []).map(stage=>`<tr data-kds-action="edit-stage" data-stage="${this.escape(stage.name)}">
-                <td><strong>${this.escape(stage.stage_name)}</strong></td><td><span class="rkds-stage-color-dot" style="background:${this.escape(stage.color)}"></span></td>
-                <td>${Number(stage.alert_minutes || 0)}</td><td>${this.displays.filter(display=>display.stages.some(row=>row.name===stage.name)).map(display=>this.escape(display.display_name)).join(", ")}</td>
-            </tr>`).join("")}</tbody></table></main>`;
-    }
-
-    editStage(stageName) {
-        const stage=(this.stagesCatalog || []).find(row=>row.name===stageName) || {};
-        const dialog=new frappe.ui.Dialog({title:stage.name ? "Editar etapa de preparación" : "Crear etapa de preparación",fields:[
-            {fieldname:"stage_name",fieldtype:"Data",label:"Nombre",reqd:1,default:stage.stage_name},
-            {fieldname:"color",fieldtype:"Color",label:"Color",reqd:1,default:stage.color || "#9ca3af"},
-            {fieldname:"alert_minutes",fieldtype:"Int",label:"Temporizador de alerta (min)",default:stage.alert_minutes || 0,description:"0 desactiva la alerta."},
-            {fieldname:"help",fieldtype:"HTML",options:"<p>Asigna esta etapa desde la configuración de cada pantalla de preparación.</p>"},
-        ],primary_action_label:"Guardar",primary_action:async values=>{
-            if(stage.name) { values.name=stage.name; values.modified=stage.modified; }
-            if(await this.callMutation("save_stage",{data:JSON.stringify(values)},false)){dialog.hide(); await this.refreshOrders();}
-        }});
-        dialog.show();
     }
 
     renderOrderStatusView() {
@@ -891,8 +860,8 @@ class LeafRestaurantKDS {
             this.viewMode="config"; this.render(); return;
         }
         if (action === "save-display") {await this.saveDisplay(); return;}
-        if (action === "open-stages-list") {this.viewMode="stages-list"; this.render(); return;}
-        if (action === "new-stage" || action === "edit-stage") {this.editStage(el.dataset.stage); return;}
+        // Stages are edited in their native list and form, like every other LEAF DocType.
+        if (action === "open-stages-list") {frappe.set_route("List", "Restaurant Preparation Stage"); return;}
         if (action === "open-preparation" || action === "open-prep-stage") {
             this.activeStage=el.dataset.stage || this.stageConfigs[0]?.name || "Todas";
             this.viewMode="preparation"; this.render(); return;
