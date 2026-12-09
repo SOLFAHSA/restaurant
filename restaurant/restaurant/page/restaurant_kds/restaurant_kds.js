@@ -66,7 +66,7 @@ class LeafRestaurantKDS {
         const routeOptions = frappe.route_options || {};
         frappe.route_options = null;
         const allowedViews = this.isKdsManager()
-            ? ["hub", "preparation", "status-screen", "config", "stages-list"]
+            ? ["hub", "preparation", "status-screen", "config"]
             : ["hub", "preparation", "status-screen"];
         if (routeOptions.view && allowedViews.includes(routeOptions.view)) {
             this.viewMode = routeOptions.view;
@@ -405,11 +405,6 @@ class LeafRestaurantKDS {
             this.bindEvents();
             return;
         }
-        if (this.viewMode === "stages-list") {
-            this.shell.innerHTML = this.renderStagesListView();
-            this.bindEvents();
-            return;
-        }
         if (this.viewMode === "status-screen") {
             this.shell.innerHTML = this.renderOrderStatusView();
             this.bindEvents();
@@ -420,8 +415,8 @@ class LeafRestaurantKDS {
     }
 
     isKdsManager() {
-        const roles = Array.isArray(frappe.user_roles) ? frappe.user_roles : [];
-        return roles.includes("Restaurant Manager") || roles.includes("System Manager") || frappe.session.user === "Administrator";
+        // Same roles the server requires (restaurant.utils.MANAGER_ROLES); the server still checks every action.
+        return frappe.user.has_role(["Restaurant Manager", "System Manager"]);
     }
 
     renderHubView() {
@@ -460,7 +455,7 @@ class LeafRestaurantKDS {
             <button type="button" class="rkds-top-btn" data-kds-action="open-hub">Volver</button>
         </div></header><main class="rkds-hub-container"><section class="rkds-config-sheet">
             <div class="rkds-config-name-block" data-config-control="display_name"></div>
-            <div data-config-control="description"></div><div class="rkds-config-grid">
+            <div data-config-control="description"></div><div data-config-control="branch"></div><div class="rkds-config-grid">
                 <div class="rkds-config-col"><div data-config-control="pos_profiles"></div><div data-config-control="item_groups"></div><div data-config-control="stages"></div>
                     <p class="text-muted">Selecciona las etapas en orden: preparación → entrega → completada. Al marcar todos los platillos se avanza automáticamente.</p>
                 </div><div class="rkds-config-col"><div data-config-control="auto_clear"></div><div data-config-control="auto_clear_minutes"></div>
@@ -475,6 +470,7 @@ class LeafRestaurantKDS {
         const definitions = [
             {fieldname:"display_name",fieldtype:"Data",label:"Nombre",reqd:1},
             {fieldname:"description",fieldtype:"Small Text",label:"Descripción"},
+            {fieldname:"branch",fieldtype:"Link",options:"Branch",label:"Sucursal",description:"Solo muestra las órdenes de esta sucursal. Vacío: todas las sucursales."},
             {fieldname:"pos_profiles",fieldtype:"MultiSelectPills",label:"Puntos de venta",description:"Vacío: todos los puntos de venta",get_data:txt=>frappe.db.get_link_options("POS Profile",txt)},
             {fieldname:"item_groups",fieldtype:"MultiSelectPills",label:"Categorías de producto",description:"Vacío: todas las categorías",get_data:txt=>frappe.db.get_link_options("Item Group",txt)},
             {fieldname:"stages",fieldtype:"MultiSelectPills",label:"Etapas de preparación",reqd:1,description:"Selecciona al menos tres etapas, en el orden de trabajo.",get_data:()=> (this.stagesCatalog || []).map(stage=>({value:stage.name,label:stage.stage_name}))},
@@ -505,32 +501,6 @@ class LeafRestaurantKDS {
         if(await this.callMutation("save_display",{data:JSON.stringify(data)},false)){
             this.editingNewDisplay=false; this.viewMode="hub"; await this.refreshOrders();
         }
-    }
-
-    renderStagesListView() {
-        return `<header class="rkds-hub-topbar"><div class="rkds-hub-topbar-left">
-            <button type="button" class="rkds-admin-new-btn" data-kds-action="new-stage">Nuevo</button><span class="rkds-hub-page-title">Etapas de preparación</span>
-        </div><button type="button" class="rkds-top-btn" data-kds-action="open-hub">Volver</button></header>
-        <main class="rkds-stages-table-wrap"><table class="rkds-stages-table">
-            <thead><tr><th>Nombre</th><th>Color</th><th>Temporizador (min)</th><th>Pantallas de preparación</th></tr></thead>
-            <tbody>${(this.stagesCatalog || []).map(stage=>`<tr data-kds-action="edit-stage" data-stage="${this.escape(stage.name)}">
-                <td><strong>${this.escape(stage.stage_name)}</strong></td><td><span class="rkds-stage-color-dot" style="background:${this.escape(stage.color)}"></span></td>
-                <td>${Number(stage.alert_minutes || 0)}</td><td>${this.displays.filter(display=>display.stages.some(row=>row.name===stage.name)).map(display=>this.escape(display.display_name)).join(", ")}</td>
-            </tr>`).join("")}</tbody></table></main>`;
-    }
-
-    editStage(stageName) {
-        const stage=(this.stagesCatalog || []).find(row=>row.name===stageName) || {};
-        const dialog=new frappe.ui.Dialog({title:stage.name ? "Editar etapa de preparación" : "Crear etapa de preparación",fields:[
-            {fieldname:"stage_name",fieldtype:"Data",label:"Nombre",reqd:1,default:stage.stage_name},
-            {fieldname:"color",fieldtype:"Color",label:"Color",reqd:1,default:stage.color || "#9ca3af"},
-            {fieldname:"alert_minutes",fieldtype:"Int",label:"Temporizador de alerta (min)",default:stage.alert_minutes || 0,description:"0 desactiva la alerta."},
-            {fieldname:"help",fieldtype:"HTML",options:"<p>Asigna esta etapa desde la configuración de cada pantalla de preparación.</p>"},
-        ],primary_action_label:"Guardar",primary_action:async values=>{
-            if(stage.name) { values.name=stage.name; values.modified=stage.modified; }
-            if(await this.callMutation("save_stage",{data:JSON.stringify(values)},false)){dialog.hide(); await this.refreshOrders();}
-        }});
-        dialog.show();
     }
 
     renderOrderStatusView() {
@@ -890,8 +860,8 @@ class LeafRestaurantKDS {
             this.viewMode="config"; this.render(); return;
         }
         if (action === "save-display") {await this.saveDisplay(); return;}
-        if (action === "open-stages-list") {this.viewMode="stages-list"; this.render(); return;}
-        if (action === "new-stage" || action === "edit-stage") {this.editStage(el.dataset.stage); return;}
+        // Stages are edited in their native list and form, like every other LEAF DocType.
+        if (action === "open-stages-list") {frappe.set_route("List", "Restaurant Preparation Stage"); return;}
         if (action === "open-preparation" || action === "open-prep-stage") {
             this.activeStage=el.dataset.stage || this.stageConfigs[0]?.name || "Todas";
             this.viewMode="preparation"; this.render(); return;

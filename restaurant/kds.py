@@ -11,6 +11,7 @@ from frappe.utils import cint, cstr, get_datetime, now_datetime
 from restaurant.orders.serialization import _serialize_order
 from restaurant.pos_context import _check_order_company, _get_order_company, _require_pos_user
 from restaurant.pos_settings.stations import _row_stations
+from restaurant.utils import MANAGER_ROLES, load_document_for_save
 
 DISPLAY = "Restaurant Preparation Display"
 STAGE = "Restaurant Preparation Stage"
@@ -47,111 +48,110 @@ def _stage_data(doc):
     }
 
 
-def _display_data(doc):
-    stages = []
-    for row in doc.get("stages", []):
-        stage = frappe.get_doc(STAGE, row.stage)
-        stage.check_permission("read")
-        stages.append(_stage_data(stage))
+def _read_stages(names=None, check_permission=True):
+    """Stage settings with one query: the given stages in that order, or the whole catalog."""
+    if names is not None and not names:
+        return []
+    reader = frappe.get_list if check_permission else frappe.get_all
+    rows = reader(
+        STAGE,
+        filters={"name": ["in", list(names)]} if names is not None else None,
+        fields=["name", "stage_name", "color", "alert_minutes", "modified"],
+        order_by="stage_name asc",
+        limit_page_length=0,
+    )
+    found = {row.name: _stage_data(row) for row in rows}
+    if names is None:
+        return list(found.values())
+    if check_permission and len(found) < len(set(names)):
+        frappe.throw(_("No tienes acceso a una de las etapas de esta pantalla."), frappe.PermissionError)
+    return [found[name] for name in names if name in found]
+
+
+def _display_dict(row, pos_profiles, item_groups, stages, can_write):
+    """One shape for a preparation screen, however it was read."""
     return {
-        "name": doc.name,
-        "display_name": doc.display_name,
-        "description": doc.description or "",
-        "enabled": cint(doc.enabled),
-        "auto_clear": cint(doc.auto_clear),
-        "auto_clear_minutes": cint(doc.auto_clear_minutes),
-        "pos_profiles": [row.pos_profile for row in doc.get("pos_profiles", [])],
-        "item_groups": [row.item_group for row in doc.get("item_groups", [])],
+        "name": row.name,
+        "display_name": row.display_name,
+        "description": row.description or "",
+        "enabled": cint(row.enabled),
+        "auto_clear": cint(row.auto_clear),
+        "auto_clear_minutes": cint(row.auto_clear_minutes),
+        "branch": cstr(row.branch),
+        "pos_profiles": pos_profiles,
+        "item_groups": item_groups,
         "stages": stages,
-        "modified": str(doc.modified) if doc.modified else "",
-        "can_write": bool(get_doc_permissions(doc).get("write")),
+        "modified": str(row.modified) if row.modified else "",
+        "can_write": can_write,
     }
 
 
-def _read_displays_batch(stage_by_name=None, active_branch=None):
-    """Load enabled and permitted preparation displays with child tables in 4 batch queries."""
-    has_branch = frappe.get_meta(DISPLAY).has_field("branch")
-    disp_fields = [
-        "name", "display_name", "description", "enabled",
-        "auto_clear", "auto_clear_minutes", "modified",
-    ]
-    if has_branch:
-        disp_fields.append("branch")
-    rows = frappe.get_list(
-        DISPLAY, fields=disp_fields, order_by="display_name asc, name asc", limit_page_length=0,
+def _display_data(doc, check_permission=True):
+    """Settings of one screen; order routing skips the read checks after checking access to the order."""
+    return _display_dict(
+        doc,
+        [row.pos_profile for row in doc.get("pos_profiles", [])],
+        [row.item_group for row in doc.get("item_groups", [])],
+        _read_stages([row.stage for row in doc.get("stages", [])], check_permission),
+        bool(get_doc_permissions(doc).get("write")) if check_permission else False,
     )
+
+
+def _enabled_displays():
+    """Every enabled screen, read privately to route an order the caller already may write."""
+    return [
+        _display_data(frappe.get_doc(DISPLAY, name), check_permission=False)
+        for name in frappe.get_all(DISPLAY, filters={"enabled": 1}, pluck="name", order_by="name asc")
+    ]
+
+
+def _read_displays_batch(stage_by_name, active_branch=None):
+    """Load the permitted preparation displays with their child tables in 4 batch queries."""
+    rows = frappe.get_list(
+        DISPLAY,
+        fields=[
+            "name", "display_name", "description", "enabled", "branch",
+            "auto_clear", "auto_clear_minutes", "modified",
+        ],
+        order_by="display_name asc, name asc",
+        limit_page_length=0,
+    )
+    if active_branch:
+        rows = [row for row in rows if not row.branch or row.branch == active_branch]
     if not rows:
         return []
-    if stage_by_name is None:
-        stage_rows = frappe.get_list(
-            STAGE,
-            fields=["name", "stage_name", "color", "alert_minutes"],
-            order_by="stage_name asc",
+    children = {}
+    for doctype, fieldname in (
+        ("Restaurant Preparation POS", "pos_profile"),
+        ("Restaurant Command Group", "item_group"),
+        ("Restaurant Preparation Display Stage", "stage"),
+    ):
+        for child in frappe.get_all(
+            doctype,
+            filters={"parent": ["in", [row.name for row in rows]], "parenttype": DISPLAY},
+            fields=["parent", fieldname],
+            order_by="idx asc",
             limit_page_length=0,
+        ):
+            if child.get(fieldname):
+                children.setdefault((child.parent, fieldname), []).append(child.get(fieldname))
+    can_write = bool(get_role_permissions(DISPLAY).get("write"))
+    return [
+        _display_dict(
+            row,
+            children.get((row.name, "pos_profile"), []),
+            children.get((row.name, "item_group"), []),
+            [stage_by_name[name] for name in children.get((row.name, "stage"), []) if name in stage_by_name],
+            can_write,
         )
-        stage_by_name = {s.name: _stage_data(s) for s in stage_rows}
-    display_names = [row.name for row in rows]
-    pos_rows = frappe.get_all(
-        "Restaurant Preparation POS",
-        filters={"parent": ["in", display_names], "parenttype": DISPLAY},
-        fields=["parent", "pos_profile"],
-        order_by="idx asc",
-        limit_page_length=1000,
-    )
-    group_rows = frappe.get_all(
-        "Restaurant Command Group",
-        filters={"parent": ["in", display_names], "parenttype": DISPLAY},
-        fields=["parent", "item_group"],
-        order_by="idx asc",
-        limit_page_length=1000,
-    )
-    stage_link_rows = frappe.get_all(
-        "Restaurant Preparation Display Stage",
-        filters={"parent": ["in", display_names], "parenttype": DISPLAY},
-        fields=["parent", "stage"],
-        order_by="idx asc",
-        limit_page_length=1000,
-    )
-    pos_by_disp = {}
-    for prow in pos_rows:
-        if prow.pos_profile:
-            pos_by_disp.setdefault(prow.parent, []).append(prow.pos_profile)
-    groups_by_disp = {}
-    for grow in group_rows:
-        if grow.item_group:
-            groups_by_disp.setdefault(grow.parent, []).append(grow.item_group)
-    stages_by_disp = {}
-    for srow in stage_link_rows:
-        st_data = stage_by_name.get(srow.stage)
-        if st_data:
-            stages_by_disp.setdefault(srow.parent, []).append(st_data)
-
-    can_write_disp = bool(get_role_permissions(DISPLAY).get("write"))
-    displays = []
-    for row in rows:
-        row_branch = cstr(row.get("branch") or "")
-        if active_branch and row_branch and row_branch != active_branch:
-            continue
-        displays.append({
-            "name": row.name,
-            "display_name": row.display_name,
-            "description": row.description or "",
-            "enabled": cint(row.enabled),
-            "auto_clear": cint(row.auto_clear),
-            "auto_clear_minutes": cint(row.auto_clear_minutes),
-            "branch": row_branch,
-            "pos_profiles": pos_by_disp.get(row.name, []),
-            "item_groups": groups_by_disp.get(row.name, []),
-            "stages": stages_by_disp.get(row.name, []),
-            "modified": str(row.modified) if row.modified else "",
-            "can_write": can_write_disp,
-        })
-    return displays
+        for row in rows
+    ]
 
 
 def _eligible_items(doc, display, station=None):
     if (
-        doc.status not in ("En curso", "Facturada")
+        (display["branch"] and doc.get("branch") != display["branch"])
+        or doc.status not in ("En curso", "Facturada")
         or cint(doc.docstatus) == 2
         or doc.kds_status == "Sin enviar"
         or (display["pos_profiles"] and doc.pos_profile not in display["pos_profiles"])
@@ -299,13 +299,7 @@ def get_kds_state(display_name=None, station=None):
     _require_pos_user()
     active_branch = _get_active_user_branch()
 
-    stage_rows = frappe.get_list(
-        STAGE,
-        fields=["name", "stage_name", "color", "alert_minutes"],
-        order_by="stage_name asc",
-        limit_page_length=0,
-    )
-    stages_catalog = [_stage_data(s) for s in stage_rows]
+    stages_catalog = _read_stages()
     stage_by_name = {s["name"]: s for s in stages_catalog}
 
     displays = _read_displays_batch(stage_by_name=stage_by_name, active_branch=active_branch)
@@ -324,7 +318,7 @@ def get_kds_state(display_name=None, station=None):
         "docstatus": ["!=", 2],
         "kds_status": ["in", ["En preparación", "Listo", "Entregado"]],
     }
-    if active_branch and frappe.get_meta(ORDER).has_field("branch"):
+    if active_branch:
         order_filters["branch"] = active_branch
 
     documents = _load_orders_batch(
@@ -400,24 +394,17 @@ def get_kds_state(display_name=None, station=None):
         "stations": sorted(stations),
         "stages_catalog": stages_catalog,
         "server_now": str(now),
-        "has_more": False,
         "can_create_display": bool(get_role_permissions(DISPLAY).get("create")),
         "can_create_stage": bool(get_role_permissions(STAGE).get("create")),
     }
 
 
 def _editable_doc(doctype, data):
-    if data.get("name"):
-        doc = frappe.get_doc(doctype, data["name"])
-        doc.check_permission("write")
-        if not data.get("modified"):
-            frappe.throw(_("Recarga la configuración antes de guardar los cambios."))
-        doc.modified = data["modified"]
-    else:
-        if not frappe.has_permission(doctype, "create"):
-            frappe.throw(_("No tienes permiso para crear esta configuración."), frappe.PermissionError)
-        doc = frappe.new_doc(doctype)
-    return doc
+    return load_document_for_save(
+        doctype, data,
+        _("Recarga la configuración antes de guardar los cambios."),
+        _("No tienes permiso para crear esta configuración."),
+    )
 
 
 @frappe.whitelist(methods=["POST"])
@@ -426,7 +413,7 @@ def save_display(data):
     _require_pos_user()
     data = _parse_data(data)
     doc = _editable_doc(DISPLAY, data)
-    for field in ("display_name", "description", "enabled", "auto_clear", "auto_clear_minutes"):
+    for field in ("display_name", "description", "branch", "enabled", "auto_clear", "auto_clear_minutes"):
         if field in data:
             doc.set(field, data[field])
     for field, link_field in (("pos_profiles", "pos_profile"), ("item_groups", "item_group"), ("stages", "stage")):
@@ -440,19 +427,6 @@ def save_display(data):
         doc.set(field, [{link_field: name} for name in names])
     doc.save()
     return _display_data(doc)
-
-
-@frappe.whitelist(methods=["POST"])
-def save_stage(data):
-    """Persist stage colors and alerts; the controller validates every entry path."""
-    _require_pos_user()
-    data = _parse_data(data)
-    doc = _editable_doc(STAGE, data)
-    for field in ("stage_name", "color", "alert_minutes"):
-        if field in data:
-            doc.set(field, data[field])
-    doc.save()
-    return _stage_data(doc)
 
 
 def _locked_context(display_name, order_name, ticket_id=None):
@@ -525,16 +499,6 @@ def _persist_ticket(ticket):
     update_preparation_measurement(ticket)
 
 
-def _operational_display(doc):
-    """Read configuration privately after operational order access was checked."""
-    return {
-        "name": doc.name,
-        "pos_profiles": [entry.pos_profile for entry in doc.get("pos_profiles", [])],
-        "item_groups": [entry.item_group for entry in doc.get("item_groups", [])],
-        "stages": [_stage_data(frappe.get_doc(STAGE, entry.stage)) for entry in doc.get("stages", [])],
-    }
-
-
 def _capture_enabled_screen_tickets(doc):
     """Freeze peer screens before changing the shared legacy order status.
 
@@ -542,8 +506,7 @@ def _capture_enabled_screen_tickets(doc):
     these operational snapshots only during POST keeps reads side-effect free
     and lets an untouched screen resume after being disabled temporarily.
     """
-    for row in frappe.get_all(DISPLAY, filters={"enabled": 1}, fields=["name"]):
-        display = _operational_display(frappe.get_doc(DISPLAY, row.name))
+    for display in _enabled_displays():
         for ticket, eligible in _ticket_contexts(doc, display, for_update=True):
             if ticket:
                 continue
@@ -556,8 +519,7 @@ def _sync_legacy_status(doc):
     """Update only operational fields after all relevant screens agree."""
     phases = []
     item_phases = {}
-    for row in frappe.get_all(DISPLAY, filters={"enabled": 1}, fields=["name"]):
-        display = _operational_display(frappe.get_doc(DISPLAY, row.name))
+    for display in _enabled_displays():
         eligible = _eligible_items(doc, display)
         if not eligible:
             continue
@@ -662,7 +624,6 @@ def dismiss_ticket(display_name, order_name, expected_stage=None, ticket_id=None
     return _mutation_result(doc, display, ticket, eligible)
 
 
-KDS_MANAGER_ROLES = {"Restaurant Manager", "System Manager"}
 MAX_TICKETS_PER_CLEAR = 500
 
 
@@ -678,7 +639,7 @@ def clear_tickets(display_name, tickets, completed_only=1):
     completed_only = cint(completed_only)
     if len(rows) > MAX_TICKETS_PER_CLEAR:
         frappe.throw(_("Hay demasiadas órdenes para limpiar a la vez."))
-    if not completed_only and not KDS_MANAGER_ROLES.intersection(frappe.get_roles()):
+    if not completed_only and not set(MANAGER_ROLES).intersection(frappe.get_roles()):
         frappe.throw(
             _("Solo un gerente del restaurante puede limpiar órdenes que siguen en preparación."),
             frappe.PermissionError,

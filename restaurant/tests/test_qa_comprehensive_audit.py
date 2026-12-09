@@ -20,6 +20,7 @@ from restaurant.tests.fixtures import (
     ensure_restaurant_test_baseline,
     get_test_sales_tax_template,
     item_tax_rows,
+    make_preparation_stage,
 )
 
 
@@ -197,7 +198,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         water = self._make_item("EXTRA15", rate=25.0, tax_pct=15.0, item_group=grp_drink)
 
         stages = [
-            kds.save_stage({"stage_name": f"{lbl}-{self.suffix}", "color": clr, "alert_minutes": mins})["name"]
+            make_preparation_stage(f"{lbl}-{self.suffix}", clr, mins)
             for lbl, clr, mins in (("En Preparación", "#F59E0B", 10), ("Listo", "#22C55E", 5), ("Entregado", "#3B82F6", 0))
         ]
 
@@ -930,7 +931,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
 
         frappe.set_user("Administrator")
         stages = [
-            kds.save_stage({"stage_name": f"{lbl}-{self.suffix}", "color": "#22C55E", "alert_minutes": 10})["name"]
+            make_preparation_stage(f"{lbl}-{self.suffix}", "#22C55E", 10)
             for lbl in ("Preparar", "Listo", "Servido")
         ]
         disp_name = kds.save_display({
@@ -1019,7 +1020,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         }).insert(ignore_permissions=True).name
         item = self._make_item("SQLITEM", rate=65.0, tax_pct=15.0)
         stages = [
-            kds.save_stage({"stage_name": f"{lbl}Sql-{self.suffix}", "color": "#3B82F6", "alert_minutes": 10})["name"]
+            make_preparation_stage(f"{lbl}Sql-{self.suffix}", "#3B82F6", 10)
             for lbl in ("Preparar", "Listo", "Servido")
         ]
         disp_name = kds.save_display({

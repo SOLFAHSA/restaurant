@@ -12,7 +12,9 @@ from restaurant.pos import (
     _get_order_company, _serialize_order, pay_and_invoice_order, save_pos_order, send_order_to_kitchen,
     split_order, transfer_order_table,
 )
-from restaurant.tests.fixtures import ensure_restaurant_test_baseline, existing_invoice_name, item_tax_rows
+from restaurant.tests.fixtures import (
+    ensure_restaurant_test_baseline, existing_invoice_name, item_tax_rows, make_preparation_stage,
+)
 
 
 def checkout_payment(order):
@@ -62,9 +64,7 @@ class TestPreparationDisplay(FrappeTestCase):
             "item_name": "Platillo de prueba " + str(index), "item_group": group,
             "stock_uom": stock_uom, "is_stock_item": 0, "is_sales_item": 1, "taxes": item_tax_rows(),
         }).insert().name for index, group in enumerate(self.groups)]
-        self.stages = [kds.save_stage({
-            "stage_name": label + " " + self.suffix, "color": color, "alert_minutes": minutes,
-        })["name"] for label, color, minutes in (
+        self.stages = [make_preparation_stage(label + " " + self.suffix, color, minutes) for label, color, minutes in (
             ("Preparación", "#9CA3AF", 10), ("Entrega", "#3B82F6", 5),
             ("Completado", "#22C55E", 0),
         )]
@@ -304,9 +304,9 @@ class TestPreparationDisplay(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError):
             self.make_display(stages=[self.stages[0]] * 3)
         with self.assertRaises(frappe.ValidationError):
-            kds.save_stage({"stage_name": "Color inválido " + self.suffix, "color": "red;position:fixed"})
+            make_preparation_stage("Color inválido " + self.suffix, "red;position:fixed")
         with self.assertRaises(frappe.ValidationError):
-            kds.save_stage({"stage_name": "Tiempo inválido " + self.suffix, "alert_minutes": -1})
+            make_preparation_stage("Tiempo inválido " + self.suffix, alert_minutes=-1)
 
     def test_guest_and_nonoperational_roles_are_denied(self):
         for user, roles in (("Guest", ["System Manager"]), ("kds-reader@example.invalid", ["All"])):
@@ -352,11 +352,8 @@ class TestPreparationDisplay(FrappeTestCase):
         order = self.make_order()
         self.mark(order, 0)
         stage = frappe.get_doc("Restaurant Preparation Stage", self.stages[0])
-        kds.save_stage({
-            "name": stage.name, "modified": str(stage.modified),
-            "stage_name": "Preparación modificada " + self.suffix,
-            "color": "#112233", "alert_minutes": 99,
-        })
+        stage.update({"stage_name": "Preparación modificada " + self.suffix, "color": "#112233", "alert_minutes": 99})
+        stage.save()
         state = self.order_state(order)
         self.assertEqual(state["stages"][0]["color"], "#9CA3AF")
         self.assertEqual(state["stages"][0]["alert_minutes"], 10)
@@ -560,3 +557,45 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertIsNotNone(state)
         self.assertEqual(state["stage_index"], 0)
         self.assertEqual(state["completed_item_names"], [])
+
+    def test_screen_keeps_its_stage_order(self):
+        reordered = [self.stages[2], self.stages[0], self.stages[1]]
+        display = self.make_display(stages=reordered)
+        screen = next(row for row in kds.get_kds_state(display)["displays"] if row["name"] == display)
+        self.assertEqual([stage["name"] for stage in screen["stages"]], reordered)
+        private = kds._display_data(frappe.get_doc("Restaurant Preparation Display", display), check_permission=False)
+        self.assertEqual([stage["name"] for stage in private["stages"]], reordered)
+
+    def test_screen_of_a_branch_shows_and_routes_only_that_branch(self):
+        self.make_table("KDS-A")
+        branch = frappe.db.get_value("Restaurant Area", self.test_area, "branch")
+        other_branch = frappe.get_doc({"doctype": "Branch", "branch": "_Test KDS B " + self.suffix}).insert().name
+        branch_display = self.make_display(branch=branch)
+        self.assertEqual(frappe.db.get_value("Restaurant Preparation Display", branch_display, "branch"), branch)
+        own = self.make_order(restaurant_area=self.test_area)
+        other = self.make_order()
+        frappe.db.set_value("Restaurant Order", other.name, "branch", other_branch, update_modified=False)
+        other.reload()
+        with patch("restaurant.pos_context._get_active_user_branch", return_value=""):
+            state = kds.get_kds_state(display_name=branch_display)
+            shown = {row["name"] for row in state["orders"]}
+            self.assertIn(own.name, shown)
+            self.assertNotIn(other.name, shown)
+            screen = next(row for row in state["displays"] if row["name"] == branch_display)
+            self.assertEqual(screen["branch"], branch)
+            # A screen without branch still serves every branch.
+            general = {row["name"] for row in kds.get_kds_state(display_name=self.display)["orders"]}
+            self.assertTrue({own.name, other.name} <= general)
+        with self.assertRaises(frappe.ValidationError):
+            kds.toggle_item(
+                display_name=branch_display, order_name=other.name, item_name=other.items[0].name,
+                expected_stage=self.stages[0],
+            )
+        kds._capture_enabled_screen_tickets(other)
+        self.assertFalse(frappe.db.exists("Restaurant Preparation Ticket", {
+            "preparation_display": branch_display, "restaurant_order": other.name,
+        }))
+
+    def test_screen_branch_must_exist(self):
+        with self.assertRaises(frappe.ValidationError):
+            self.make_display(branch="Sucursal inexistente " + self.suffix)

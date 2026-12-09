@@ -6,7 +6,7 @@ from frappe import _
 
 def ensure_default_display():
     """Seed a first screen without changing existing configuration or orders."""
-    from restaurant.kds import DISPLAY, STAGE, save_display, save_stage
+    from restaurant.kds import DISPLAY, STAGE, save_display
 
     frappe.only_for("System Manager")
     if not frappe.db.get_value("DocType", DISPLAY, "name", for_update=True):
@@ -24,9 +24,9 @@ def ensure_default_display():
     ):
         name = frappe.db.get_value(STAGE, {"stage_name": label}, "name")
         if not name:
-            name = save_stage({
-                "stage_name": label, "color": color, "alert_minutes": minutes,
-            })["name"]
+            name = frappe.get_doc({
+                "doctype": STAGE, "stage_name": label, "color": color, "alert_minutes": minutes,
+            }).insert().name
         stages.append(name)
     display = save_display({
         "display_name": "Kitchen Display",

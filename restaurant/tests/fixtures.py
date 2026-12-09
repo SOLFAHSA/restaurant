@@ -197,6 +197,16 @@ def _ensure_stages():
     return created
 
 
+def make_preparation_stage(stage_name, color="#9CA3AF", alert_minutes=0):
+    """Create a kitchen stage through its native document, as the Desk form does."""
+    return frappe.get_doc({
+        "doctype": "Restaurant Preparation Stage",
+        "stage_name": stage_name,
+        "color": color,
+        "alert_minutes": alert_minutes,
+    }).insert().name
+
+
 def get_test_tax_account(company, rate=15):
     """Find an existing liability tax account for tests without mutating production masters."""
     rate = int(flt(rate))

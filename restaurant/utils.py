@@ -10,6 +10,9 @@ from frappe import _
 from frappe.utils import cstr
 from PIL import Image
 
+# Roles that manage the restaurant: reports, kitchen screen clean-up and similar sensitive actions.
+MANAGER_ROLES = ("Restaurant Manager", "System Manager")
+
 
 def parse_whole_number(value, label, minimum=0):
 	"""Validate and return an integer within [minimum, 2147483647]."""
@@ -42,6 +45,22 @@ def check_readable_link(doctype, name):
 	if not allowed or not frappe.permissions.has_user_permission(doc):
 		frappe.throw(_("No tienes permiso para seleccionar ese registro."), frappe.PermissionError)
 	return doc
+
+
+def load_document_for_save(doctype, data, reload_message, create_message):
+	"""Open the document a page wants to save: an edit needs write access and the timestamp it loaded."""
+	name = data.get("name")
+	if name and not data.get("__islocal"):
+		doc = frappe.get_doc(doctype, name)
+		doc.check_permission("write")
+		if not data.get("modified"):
+			frappe.throw(reload_message)
+		# Document.save compares this timestamp with the stored one, so a stale page cannot overwrite newer changes.
+		doc.modified = data["modified"]
+		return doc
+	if not frappe.has_permission(doctype, "create"):
+		frappe.throw(create_message, frappe.PermissionError)
+	return frappe.new_doc(doctype)
 
 
 # Allowed upload extensions and the real image format each one must contain.

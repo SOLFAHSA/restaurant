@@ -54,14 +54,11 @@ def _start_measurement(ticket_key, display, order, started_at):
 
 @never_blocks_kitchen
 def record_kitchen_send(order, sent_items):
-    """Start timing only displays with items actually sent in this preparation batch."""
+    """Start timing only displays with items actually sent in this preparation batch (their branch included)."""
     from restaurant import kds
 
-    for screen in frappe.get_all(kds.DISPLAY, filters={"enabled": 1}, fields=["name", "branch"]):
-        if screen.branch and screen.branch != order.branch:
-            continue
-        display = kds._operational_display(frappe.get_doc(kds.DISPLAY, screen.name))
-        base_key = kds.ticket_name(screen.name, order.name)
+    for display in kds._enabled_displays():
+        base_key = kds.ticket_name(display["name"], order.name)
         for ticket, eligible in kds._ticket_contexts(order, display, for_update=True):
             if ticket and ticket.name != base_key:
                 continue
@@ -70,7 +67,7 @@ def record_kitchen_send(order, sent_items):
             projection = kds._ticket_projection(order, display, ticket, eligible)
             active = set(projection["active_item_names"])
             if active and active <= sent_items and projection["stage_index"] == 0 and not projection["completed_at"]:
-                _start_measurement(base_key, screen.name, order, order.sent_to_kitchen_at)
+                _start_measurement(base_key, display["name"], order, order.sent_to_kitchen_at)
 
 
 @never_blocks_kitchen
