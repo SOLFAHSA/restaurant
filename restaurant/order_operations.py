@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, flt, get_datetime
+from frappe.utils import cstr, flt, get_datetime
 
 from restaurant.orders.serialization import _get_areas_with_live_tables, _serialize_order
 from restaurant.orders.validation import validate_order
@@ -233,8 +233,7 @@ def _is_active_destination_area(area_name, cache=None):
         return False
     area = frappe.get_doc("Restaurant Area", area_name)
     active = (
-        area.status == "Activa" and cint(area.visible_in_pos) == 1
-        and _can_access(area, "read")
+        area.status == "Activa" and _can_access(area, "read")
     )
     if cache is not None:
         cache[area_name] = active

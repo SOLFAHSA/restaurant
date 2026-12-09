@@ -309,6 +309,31 @@
     font-weight: 700;
 }
 
+.rpos-area-occupancy {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.rpos-area-occupancy.is-free {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.rpos-area-occupancy.is-high {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.rpos-area-occupancy.is-full {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
 .rpos-subbar-icon-btn {
     padding: 6px 12px;
     min-width: 38px;
@@ -346,54 +371,10 @@
     border-radius: 0;
 }
 
-.rpos-floor-wrap .rtm-canvas.bg-warm-wood {
-    background-color: #d6b68c;
-    background-image:
-        repeating-linear-gradient(90deg,
-            rgba(120, 78, 36, 0.14) 0px,
-            rgba(120, 78, 36, 0.14) 2px,
-            transparent 2px,
-            transparent 96px),
-        repeating-linear-gradient(0deg,
-            rgba(105, 68, 30, 0.08) 0px,
-            rgba(105, 68, 30, 0.08) 1px,
-            transparent 1px,
-            transparent 240px),
-        linear-gradient(90deg, #dfc39d 0%, #cfb087 35%, #dcc09a 70%, #cca97e 100%);
-}
 
-.rpos-floor-wrap .rtm-canvas.bg-light-tile {
-    background-color: #f4efe6;
-    background-image:
-        linear-gradient(335deg, #e9e1d4 23px, transparent 23px),
-        linear-gradient(155deg, #ece4d8 23px, transparent 23px),
-        linear-gradient(335deg, #e9e1d4 23px, transparent 23px),
-        linear-gradient(155deg, #ece4d8 23px, transparent 23px);
-    background-size: 58px 58px;
-    background-position: 0px 2px, 4px 35px, 29px 31px, 34px 6px;
-}
 
-.rpos-floor-wrap .rtm-canvas.bg-grey-wood {
-    background-color: #d4d8dd;
-    background-image:
-        repeating-linear-gradient(90deg,
-            rgba(71, 85, 105, 0.18) 0px,
-            rgba(71, 85, 105, 0.18) 2px,
-            transparent 2px,
-            transparent 84px),
-        linear-gradient(90deg, #dcdfe4 0%, #cfd4da 45%, #e2e5e9 75%, #c9ced6 100%);
-}
 
-.rpos-floor-wrap .rtm-canvas.bg-grass {
-    background-color: #2f7d20;
-    background-image:
-        repeating-linear-gradient(90deg,
-            rgba(255, 255, 255, 0.07) 0px,
-            rgba(255, 255, 255, 0.07) 48px,
-            rgba(0, 0, 0, 0.08) 48px,
-            rgba(0, 0, 0, 0.08) 96px),
-        radial-gradient(circle at 20% 30%, rgba(120, 200, 60, 0.25), transparent 55%);
-}
+
 
 .rpos-floor-wrap .rtm-element {
     position: absolute;

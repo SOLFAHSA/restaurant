@@ -60,13 +60,29 @@ class TestRestaurantArea(FrappeTestCase):
         self.assertEqual(updated.description, "Área sin clasificación fija")
         self.assertNotIn("area_type", updated)
 
+    def test_new_floor_backgrounds_are_accepted(self):
+        for background in ("Concreto pulido", "Adoquín", "Piso oscuro", "Liso neutro"):
+            with self.subTest(background=background):
+                saved = save_location(self.make_payload(
+                    area_name=f"_Test Area {self.suffix} {background}", floor_background=background,
+                ))
+                self.assertEqual(saved.floor_background, background)
+
+    def test_unknown_floor_background_rejected(self):
+        doc = frappe.get_doc(self.make_payload(floor_background="Mármol dorado"))
+        with self.assertRaises(frappe.ValidationError):
+            doc.run_method("validate")
+
+    def test_area_no_longer_exposes_visible_in_pos(self):
+        self.assertIsNone(frappe.get_meta("Restaurant Area").get_field("visible_in_pos"))
+
     def test_invalid_values_rejected_by_native_controller(self):
         for field, value in (
             ("capacity", 0), ("capacity", 2.5), ("display_order", -1),
             ("display_order", 1.5), ("description", "a" * 501),
             ("notes", "a" * 301), ("color", "red"),
             ("status", "Unknown"),
-            ("icon", "invalid"), ("visible_in_pos", 3),
+            ("icon", "invalid"),
         ):
             with self.subTest(field=field, value=str(value)[:30]):
                 payload = self.make_payload(**{field: value})

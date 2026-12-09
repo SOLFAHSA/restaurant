@@ -4,7 +4,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cstr
+from frappe.utils import cint, cstr
 
 from restaurant.utils import (
     check_readable_link as _check_readable_link,
@@ -15,6 +15,7 @@ from restaurant.utils import (
 
 from restaurant.table_management import (
     ALLOWED_BACKGROUNDS,
+    CUSTOM_IMAGE_BACKGROUND,
     get_area_tables_list,
     parse_area_layout,
 )
@@ -24,7 +25,7 @@ AREA_STATUSES = ("Activa", "Inactiva")
 AREA_ICONS = ("Terraza", "Salón", "Barra", "Jardín")
 EDITABLE_FIELDS = (
     "area_name", "branch", "display_order", "capacity", "status",
-    "visible_in_pos", "description", "image", "icon", "printer", "waiter",
+    "description", "image", "icon", "printer", "waiter",
     "allow_open_accounts", "color", "notes", "floor_background",
 )
 
@@ -58,8 +59,40 @@ def get_editor_context(name=None, for_list=False):
     }
 
 
+LIST_PAGE_LENGTH_LIMIT = 2500
+LIST_FILTER_OPERATORS = ("=", "!=", "like", "not like", "is")
+LIST_FILTER_STANDARD_FIELDS = ("owner", "_assign", "_user_tags")
+LIST_FILTER_FIELDTYPES = ("Select", "Link", "Data", "Int", "Check")
+
+
+def parse_area_list_filters(filters):
+    """Validate the filters sent by the native list sidebar; values are escaped later by DatabaseQuery."""
+    if not filters:
+        return []
+    filters = frappe.parse_json(filters)
+    if not isinstance(filters, list) or len(filters) > 20:
+        frappe.throw(_("Los filtros de áreas no tienen un formato válido."))
+    meta = frappe.get_meta(DOCTYPE)
+    clean = []
+    for row in filters:
+        if not isinstance(row, (list, tuple)) or len(row) < 4:
+            frappe.throw(_("Los filtros de áreas no tienen un formato válido."))
+        doctype, fieldname, operator, value = row[:4]
+        docfield = meta.get_field(fieldname) if isinstance(fieldname, str) else None
+        allowed_field = fieldname in LIST_FILTER_STANDARD_FIELDS or (
+            docfield is not None and docfield.fieldtype in LIST_FILTER_FIELDTYPES
+        )
+        if (
+            doctype != DOCTYPE or not allowed_field or operator not in LIST_FILTER_OPERATORS
+            or not isinstance(value, (str, int, float)) or len(cstr(value)) > 140
+        ):
+            frappe.throw(_("Los filtros de áreas no tienen un formato válido."))
+        clean.append([DOCTYPE, fieldname, operator, value])
+    return clean
+
+
 @frappe.whitelist()
-def get_locations(search="", start=0, page_length=12):
+def get_locations(search="", start=0, page_length=20, filters=None):
     """Return a bounded page using native role and user permission filters."""
     if not frappe.has_permission(DOCTYPE, "read"):
         frappe.throw(_("No tienes permiso para consultar áreas del restaurante."), frappe.PermissionError)
@@ -70,8 +103,9 @@ def get_locations(search="", start=0, page_length=12):
     search = search.strip()
     offset = _whole_number(start, _("Inicio de página"), 0)
     size = _whole_number(page_length, _("Tamaño de página"), 1)
-    if size > 50:
-        frappe.throw(_("El tamaño de página no puede superar 50 áreas."))
+    if size > LIST_PAGE_LENGTH_LIMIT:
+        frappe.throw(_("El tamaño de página no puede superar 2500 áreas."))
+    list_filters = parse_area_list_filters(filters)
 
     # Preserve native Frappe LIKE semantics; values are escaped by DatabaseQuery.
     pattern = "%" + search + "%"
@@ -79,6 +113,7 @@ def get_locations(search="", start=0, page_length=12):
     rows = frappe.get_list(
         DOCTYPE,
         fields=["name", "area_name", "branch", "capacity", "status", "icon", "color"],
+        filters=list_filters,
         or_filters=or_filters,
         order_by="display_order asc, area_name asc, name asc",
         limit_start=offset,
@@ -122,8 +157,24 @@ def save_location(document):
         doc.insert()
     else:
         doc.save()
+    _attach_floor_image(doc)
     doc.apply_fieldlevel_read_permissions()
     return doc.as_dict()
+
+
+def _attach_floor_image(doc):
+    """Link the uploaded floor image to its area, so users who can read the area can also load a private file."""
+    if not doc.image:
+        return
+    file_name = frappe.db.get_value(
+        "File",
+        {"file_url": doc.image, "attached_to_name": ["is", "not set"], "owner": frappe.session.user},
+        "name",
+    )
+    if file_name:
+        frappe.db.set_value("File", file_name, {
+            "attached_to_doctype": DOCTYPE, "attached_to_name": doc.name, "attached_to_field": "image",
+        })
 
 
 def validate_area(doc, method=None):
@@ -142,10 +193,11 @@ def validate_area(doc, method=None):
     doc.floor_background = cstr(doc.floor_background or "Madera cálida").strip()
     if doc.floor_background not in ALLOWED_BACKGROUNDS:
         frappe.throw(_("Selecciona un fondo de piso válido."))
+    if doc.floor_background == CUSTOM_IMAGE_BACKGROUND and not doc.image:
+        frappe.throw(_("Sube la imagen del piso para usar «Imagen propia» como fondo."))
 
     doc.display_order = _whole_number(doc.display_order, _("Orden de visualización"), 0)
     doc.capacity = _whole_number(doc.capacity, _("Capacidad estimada"), 1)
-    doc.visible_in_pos = _check_value(doc.visible_in_pos, _("Visible en POS"))
     doc.allow_open_accounts = _check_value(doc.allow_open_accounts, _("Permite apertura de cuentas"))
     for fieldname, maximum, label in (
         ("description", 500, _("Descripción")),
@@ -172,3 +224,19 @@ def validate_area(doc, method=None):
 def _require_create_permission():
     if not frappe.has_permission(DOCTYPE, "create"):
         frappe.throw(_("No tienes permiso para crear áreas del restaurante."), frappe.PermissionError)
+
+
+AREA_OCCUPANCY_HIGH_RATIO = 0.8
+
+
+def get_area_occupancy_level(occupied_guests, capacity):
+    """Classify how full an area is: 'free', 'high' (80% or more) or 'full' (at or over capacity)."""
+    capacity = cint(capacity)
+    occupied_guests = cint(occupied_guests)
+    if capacity <= 0:
+        return "free"
+    if occupied_guests >= capacity:
+        return "full"
+    if occupied_guests >= capacity * AREA_OCCUPANCY_HIGH_RATIO:
+        return "high"
+    return "free"

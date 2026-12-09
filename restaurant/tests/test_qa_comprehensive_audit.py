@@ -831,7 +831,6 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             "branch": br_b,
             "capacity": 10,
             "status": "Activa",
-            "visible_in_pos": 1,
         }).insert(ignore_permissions=True).name
         tbl_b = frappe.get_doc({
             "doctype": "Restaurant Table",
@@ -918,7 +917,6 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             "branch": branch,
             "capacity": 10,
             "status": "Activa",
-            "visible_in_pos": 1,
         }).insert(ignore_permissions=True).name
         table = frappe.get_doc({
             "doctype": "Restaurant Table",
@@ -1011,7 +1009,6 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             "branch": branch,
             "capacity": 10,
             "status": "Activa",
-            "visible_in_pos": 1,
         }).insert(ignore_permissions=True).name
         table = frappe.get_doc({
             "doctype": "Restaurant Table",

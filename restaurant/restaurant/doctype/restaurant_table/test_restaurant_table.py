@@ -35,7 +35,6 @@ class TestRestaurantTable(FrappeTestCase):
             "status": "Activa",
             "icon": "Salón",
             "color": "#22C55E",
-            "visible_in_pos": 1,
             "allow_open_accounts": 1,
             "display_order": 1,
         }).name

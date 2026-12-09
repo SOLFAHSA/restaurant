@@ -866,16 +866,6 @@ class LeafRestaurantPOS {
         return this.renderCajaView();
     }
 
-    backgroundClass(bgName) {
-        const bgMap = {
-            "Madera cálida": "bg-warm-wood",
-            "Cerámica clara": "bg-light-tile",
-            "Madera gris": "bg-grey-wood",
-            "Césped": "bg-grass",
-        };
-        return bgMap[bgName] || "bg-warm-wood";
-    }
-
     shapeToTableSubtype(shape) {
         if (shape === "Redonda") return "table_round_wood";
         if (shape === "Rectangular") return "table_rect_wood";
@@ -1030,6 +1020,27 @@ class LeafRestaurantPOS {
         `;
     }
 
+    areaOccupancyBadge(area) {
+        const capacity = Number(area?.capacity) || 0;
+        if (!capacity) {
+            return "";
+        }
+        const occupied = Number(area.occupied_guests) || 0;
+        const level = ["free", "high", "full"].includes(area.occupancy_level) ? area.occupancy_level : "free";
+        return `<span class="rpos-area-occupancy is-${level}">${occupied}/${capacity}</span>`;
+    }
+
+    areaOccupancyTitle(area) {
+        const capacity = Number(area?.capacity) || 0;
+        if (!capacity) {
+            return area?.area_name || "";
+        }
+        const occupied = Number(area.occupied_guests) || 0;
+        const labels = { free: "con espacio", high: "casi llena", full: "llena" };
+        const label = labels[area.occupancy_level] || labels.free;
+        return `${area.area_name}: ${occupied} de ${capacity} personas (${label})`;
+    }
+
     renderMesasView() {
         const allAreas = this.bootstrap?.areas || [];
         const activeAreas = allAreas.filter(
@@ -1107,7 +1118,7 @@ class LeafRestaurantPOS {
             floorItemsHtml = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#1e293b;font-weight:700;font-size:16px;">Esta área aún no tiene mesas registradas en el Mapa de Mesas.</div>`;
         }
 
-        const bgClass = this.backgroundClass(currentArea?.floor_background);
+        const bgClass = frappe.restaurant_floor.cssClass(currentArea?.floor_background);
 
         return `
             <div class="rpos-subbar">
@@ -1118,8 +1129,9 @@ class LeafRestaurantPOS {
                 </div>
                 <div class="rpos-area-tabs" role="tablist" aria-label="Áreas en uso">
                     ${areas.map(a => `
-                        <button type="button" class="rpos-area-tab ${a.name === currentArea?.name ? "is-active" : ""}" data-area="${this.escape(a.name)}">
+                        <button type="button" class="rpos-area-tab ${a.name === currentArea?.name ? "is-active" : ""}" data-area="${this.escape(a.name)}" title="${this.escape(this.areaOccupancyTitle(a))}">
                             ${this.escape(a.area_name)}
+                            ${this.areaOccupancyBadge(a)}
                         </button>
                     `).join("")}
                 </div>
@@ -1129,7 +1141,7 @@ class LeafRestaurantPOS {
                 </div>
             </div>
             <div class="rpos-floor-wrap">
-                <div class="rtm-canvas ${bgClass}" data-role="canvas" data-bg="${this.escape(currentArea?.floor_background || "Madera cálida")}">
+                <div class="rtm-canvas ${bgClass}" style="${frappe.restaurant_floor.imageStyle(currentArea?.floor_background, currentArea?.floor_image)}" data-role="canvas" data-bg="${this.escape(currentArea?.floor_background || frappe.restaurant_floor.DEFAULT)}">
                     ${floorItemsHtml}
                 </div>
             </div>

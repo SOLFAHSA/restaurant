@@ -6,10 +6,15 @@ app_email = "juanm.padilla13@hotmail.com"
 app_license = "MIT"
 
 # Register scoped colors independently from the icon sprite cache.
-app_include_css = ["/assets/restaurant/css/restaurant_theme.css?v=20261202.1"]
+app_include_css = [
+    "/assets/restaurant/css/restaurant_theme.css?v=20261202.1",
+    "/assets/restaurant/css/restaurant_floor.css?v=20261209.1",
+]
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
     "/assets/restaurant/js/restaurant_theme.js?v=20261203.3",
+    "/assets/restaurant/js/restaurant_floor.js?v=20261209.1",
+    "/assets/restaurant/js/restaurant_list_sidebar.js?v=20261209.2",
     "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
 ]
 
