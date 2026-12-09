@@ -31,12 +31,6 @@ const CATALOG_ITEMS = {
 		{ subtype: "decor_restroom", label: "Señal baños", width: 64, height: 64 },
 		{ subtype: "decor_label", label: "Texto de zona", width: 120, height: 42 },
 	],
-	backgrounds: [
-		{ value: "Madera cálida", label: "Madera cálida", css: "bg-warm-wood" },
-		{ value: "Cerámica clara", label: "Cerámica clara", css: "bg-light-tile" },
-		{ value: "Madera gris", label: "Madera gris", css: "bg-grey-wood" },
-		{ value: "Césped", label: "Césped", css: "bg-grass" },
-	],
 };
 
 class RestaurantTableMapPage {
@@ -71,11 +65,6 @@ class RestaurantTableMapPage {
 
 	escape(value) {
 		return frappe.utils.escape_html(String(value == null ? "" : value));
-	}
-
-	backgroundClass(bgName) {
-		const found = CATALOG_ITEMS.backgrounds.find((item) => item.value === bgName);
-		return found ? found.css : "bg-warm-wood";
 	}
 
 	async show() {
@@ -220,14 +209,14 @@ class RestaurantTableMapPage {
 				</div>
 
 				<div class="rtm-canvas-wrap">
-					<div class="rtm-canvas ${this.backgroundClass(this.area.floor_background)}" data-role="canvas">
+					<div class="rtm-canvas ${frappe.restaurant_floor.cssClass(this.area.floor_background)}" style="${frappe.restaurant_floor.imageStyle(this.area.floor_background, this.area.floor_image)}" data-role="canvas">
 						${this.elements.map((el) => this.renderCanvasElement(el, canEdit)).join("")}
 					</div>
 				</div>
 			</div>
 
 			<div class="rtm-footer-bar">
-				<span>Área activa: <strong>${this.escape(this.area.area_name)}</strong> · Sucursal: <strong>${this.escape(this.area.branch)}</strong> · Fondo: <strong>${this.escape(this.area.floor_background || "Madera cálida")}</strong></span>
+				<span>Área activa: <strong>${this.escape(this.area.area_name)}</strong> · Sucursal: <strong>${this.escape(this.area.branch)}</strong> · Fondo: <strong>${this.escape(this.area.floor_background || frappe.restaurant_floor.DEFAULT)}</strong></span>
 				<span>${this.dirty ? "● Cambios pendientes de guardar" : "✓ Diseño sincronizado"}</span>
 			</div>
 
@@ -292,10 +281,10 @@ class RestaurantTableMapPage {
 		const currentTab = this.activeModalTab || "tables";
 		let gridContent = "";
 		if (currentTab === "backgrounds") {
-			gridContent = CATALOG_ITEMS.backgrounds.map((bg) => `
+			gridContent = frappe.restaurant_floor.backgrounds.map((bg) => `
 				<button type="button" class="rtm-catalog-item ${this.area.floor_background === bg.value ? "is-selected" : ""}" data-action="choose-background" data-bg="${this.escape(bg.value)}">
-					<div class="rtm-bg-swatch rtm-canvas ${bg.css}" style="min-width:0;height:78px"></div>
-					<span>${this.escape(bg.label)}</span>
+					<div class="rtm-bg-swatch rtm-canvas ${bg.css}" style="min-width:0;height:78px;${frappe.restaurant_floor.imageStyle(bg.value, this.area.floor_image)}"></div>
+					<span>${this.escape(bg.value)}</span>
 				</button>
 			`).join("");
 		} else {
@@ -676,7 +665,7 @@ class RestaurantTableMapPage {
 			method: "restaurant.table_management.save_area_map",
 			args: {
 				area_name: this.area.name,
-				floor_background: this.area.floor_background || "Madera cálida",
+				floor_background: this.area.floor_background || frappe.restaurant_floor.DEFAULT,
 				elements: JSON.stringify(this.elements),
 				area_modified: this.area.modified,
 			},
@@ -749,7 +738,11 @@ class RestaurantTableMapPage {
 			return;
 		}
 		if (action === "choose-background" && this.area) {
-			this.area.floor_background = actionEl.dataset.bg || "Madera cálida";
+			if (actionEl.dataset.bg === frappe.restaurant_floor.CUSTOM_IMAGE && !this.area.floor_image) {
+				frappe.msgprint("Primero sube la imagen del piso en la ficha del área (Áreas → Fondo del piso → Imagen propia).");
+				return;
+			}
+			this.area.floor_background = actionEl.dataset.bg || frappe.restaurant_floor.DEFAULT;
 			this.modalOpen = false;
 			this.dirty = true;
 			this.render();

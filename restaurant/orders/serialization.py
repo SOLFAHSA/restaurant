@@ -255,6 +255,7 @@ def _get_areas_with_live_tables(branch=None, company=None):
             "color",
             "icon",
             "floor_background",
+            "image",
             "layout_json",
             "display_order",
         ],
@@ -347,6 +348,7 @@ def _get_areas_with_live_tables(branch=None, company=None):
             "color": area.color or "#22C55E",
             "icon": area.icon or "utensils",
             "floor_background": area.floor_background or "Madera cálida",
+            "floor_image": area.image or "",
             "elements": parse_area_layout(area.layout_json),
             "tables": tables_by_area.get(area.name, []),
         })

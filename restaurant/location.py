@@ -15,6 +15,7 @@ from restaurant.utils import (
 
 from restaurant.table_management import (
     ALLOWED_BACKGROUNDS,
+    CUSTOM_IMAGE_BACKGROUND,
     get_area_tables_list,
     parse_area_layout,
 )
@@ -122,8 +123,24 @@ def save_location(document):
         doc.insert()
     else:
         doc.save()
+    _attach_floor_image(doc)
     doc.apply_fieldlevel_read_permissions()
     return doc.as_dict()
+
+
+def _attach_floor_image(doc):
+    """Link the uploaded floor image to its area, so users who can read the area can also load a private file."""
+    if not doc.image:
+        return
+    file_name = frappe.db.get_value(
+        "File",
+        {"file_url": doc.image, "attached_to_name": ["is", "not set"], "owner": frappe.session.user},
+        "name",
+    )
+    if file_name:
+        frappe.db.set_value("File", file_name, {
+            "attached_to_doctype": DOCTYPE, "attached_to_name": doc.name, "attached_to_field": "image",
+        })
 
 
 def validate_area(doc, method=None):
@@ -142,6 +159,8 @@ def validate_area(doc, method=None):
     doc.floor_background = cstr(doc.floor_background or "Madera cálida").strip()
     if doc.floor_background not in ALLOWED_BACKGROUNDS:
         frappe.throw(_("Selecciona un fondo de piso válido."))
+    if doc.floor_background == CUSTOM_IMAGE_BACKGROUND and not doc.image:
+        frappe.throw(_("Sube la imagen del piso para usar «Imagen propia» como fondo."))
 
     doc.display_order = _whole_number(doc.display_order, _("Orden de visualización"), 0)
     doc.capacity = _whole_number(doc.capacity, _("Capacidad estimada"), 1)
