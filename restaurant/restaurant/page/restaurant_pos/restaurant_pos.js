@@ -87,11 +87,8 @@ class LeafRestaurantPOS {
     }
 
     formatMoney(amount) {
-        const num = Number(amount || 0);
-        return "L " + num.toLocaleString("es-HN", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        });
+        // Native Frappe format with the POS Profile currency (symbol and number format from Currency).
+        return format_currency(Number(amount || 0), this.getActivePosProfileObj().currency || "HNL", 2);
     }
 
     getPermissions() {

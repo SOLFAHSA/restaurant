@@ -29,9 +29,7 @@ class RestaurantItemEditor {
     }
 
     money(value, currency) {
-        const amount = Number(value || 0).toLocaleString("es-HN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const code = currency || this.context?.currency || "HNL";
-        return code === "HNL" ? `L ${amount}` : `${code} ${amount}`;
+        return format_currency(Number(value || 0), currency || this.context?.currency || "HNL", 2);
     }
 
     selectionBadge(group) {
