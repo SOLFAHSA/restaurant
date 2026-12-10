@@ -295,7 +295,7 @@ class RestaurantItemEditor {
             selections.set(group.name, defaults);
         }
         const dialog = new frappe.ui.Dialog({
-            title: `${itemName} | ${this.money(basePrice, currency)}`,
+            title: this.escape(`${itemName} | ${this.money(basePrice, currency)}`),
             size: "large",
             fields: [{ fieldname: "preview_area", fieldtype: "HTML" }],
             primary_action_label: "Añadir (Simulación)",
