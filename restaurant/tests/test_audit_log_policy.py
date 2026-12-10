@@ -45,3 +45,14 @@ class TestAuditLogPolicy(FrappeTestCase):
         with patch.object(pos_auth, "deferred_insert") as queued, patch("frappe.get_doc", side_effect=failing_audit_insert):
             pos_auth.log_restaurant_audit("Reimprimir comandas", "Prueba")
         self.assertEqual(queued.call_args.args[0], "Error Log")
+
+    def test_a_rejected_attempt_survives_the_rollback_of_its_request(self):
+        from frappe.deferred_insert import save_to_db
+
+        frappe.db.savepoint("before_rejection")
+        op_id = pos_auth.log_restaurant_audit("Cancelar orden completa", "PIN incorrecto", result="Rechazado")
+        frappe.db.rollback(save_point="before_rejection")  # what Frappe does when the caller throws
+        self.assertFalse(frappe.db.exists(AUDIT, {"operation_id": op_id}))
+
+        save_to_db()  # Frappe's hourly job that writes the queued entries
+        self.assertTrue(frappe.db.exists(AUDIT, {"operation_id": op_id, "result": "Rechazado"}))
