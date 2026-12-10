@@ -8,3 +8,4 @@ restaurant.patches.v14_0.set_pos_profile_tip_account
 restaurant.patches.v14_0.backfill_historical_branches
 restaurant.patches.v14_0.delete_restaurant_gift_card
 restaurant.patches.v14_0.translate_default_kds_stages
+restaurant.patches.v14_0.delete_waiter_modality_report
