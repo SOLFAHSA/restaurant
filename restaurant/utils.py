@@ -14,8 +14,8 @@ from PIL import Image
 MANAGER_ROLES = ("Restaurant Manager", "System Manager")
 
 
-def parse_whole_number(value, label, minimum=0):
-	"""Validate and return an integer within [minimum, 2147483647]."""
+def parse_whole_number(value, label, minimum=0, maximum=2147483647):
+	"""Validate and return an integer within [minimum, maximum]."""
 	try:
 		number = Decimal(str(value))
 		if isinstance(value, bool) or not number.is_finite() or number != number.to_integral_value():
@@ -24,6 +24,8 @@ def parse_whole_number(value, label, minimum=0):
 			raise InvalidOperation
 	except (InvalidOperation, TypeError, ValueError):
 		frappe.throw(_("{0} debe ser un número entero mayor o igual a {1}.").format(label, minimum))
+	if number > maximum:
+		frappe.throw(_("{0} no puede superar {1}.").format(label, maximum))
 	return int(number)
 
 
