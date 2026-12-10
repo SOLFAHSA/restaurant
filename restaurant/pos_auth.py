@@ -7,19 +7,15 @@ from frappe import _
 from frappe.utils import cstr, flt, now_datetime
 from frappe.utils.password import check_password, get_decrypted_password
 
+from restaurant.utils import MANAGER_ROLES
+
 MAX_SUPERVISOR_PIN_ATTEMPTS = 5
 SUPERVISOR_PIN_LOCKOUT_SEC = 300
 
 
-INVOICE_ALLOWED_ROLES = {
-    "System Manager",
-    "Restaurant Manager",
-    "Restaurant Cashier",
-    "Restaurant Direct Cashier",
-    "Administrator",
-}
-SUPERVISOR_ROLES = {"System Manager", "Restaurant Manager", "Administrator"}
+SUPERVISOR_ROLES = {*MANAGER_ROLES, "Administrator"}
 CASHIER_ROLES = {"Restaurant Cashier", "Restaurant Direct Cashier"}
+INVOICE_ALLOWED_ROLES = SUPERVISOR_ROLES | CASHIER_ROLES
 
 
 def user_can_invoice(user=None):

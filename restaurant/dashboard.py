@@ -9,7 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, now_datetime, time_diff_in_seconds
 
-DASHBOARD_ROLES = ("System Manager", "Restaurant Manager")
+from restaurant.utils import MANAGER_ROLES
+
 KITCHEN_STATES = ("En preparación", "Listo")
 DELAYED_KITCHEN_MINUTES = 20
 LIST_LIMIT = 8
@@ -19,7 +20,7 @@ TOP_ITEMS_LIMIT = 5
 @frappe.whitelist()
 def get_dashboard_data(company=None):
     """Return the metrics shown on the restaurant dashboard for today."""
-    frappe.only_for(DASHBOARD_ROLES)
+    frappe.only_for(MANAGER_ROLES)
     company = _resolve_company(company)
     today = getdate()
     now = now_datetime()
