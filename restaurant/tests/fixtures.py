@@ -12,6 +12,8 @@ classes roll back their own transactions.
 import frappe
 from frappe.utils import add_days, flt, nowdate
 
+from restaurant.kds_setup import DEFAULT_STAGES
+
 QA_CUSTOMER = "Consumidor Final"
 QA_POS_PROFILE = "QA Restaurante"
 QA_CASH_MOP = "Efectivo"
@@ -19,11 +21,7 @@ QA_BANK_MOP = "Transferencia bancaria"
 QA_BANK_ACCOUNT_NAME = "Banco QA Restaurante"
 QA_SAR_PREFIX = "000-099-01-.########"
 QA_CAI = "QA-RESTAURANTE-BASELINE"
-QA_STAGES = (
-    ("Preparación", "#9CA3AF", 10),
-    ("Entrega", "#3B82F6", 5),
-    ("Completado", "#22C55E", 0),
-)
+QA_STAGES = DEFAULT_STAGES
 
 _ensured = False
 
