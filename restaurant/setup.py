@@ -137,7 +137,6 @@ def ensure_restaurant_operational_permissions():
                 **grants,
             }).insert(ignore_permissions=True)
         frappe.clear_cache(doctype=doctype)
-    sync_restaurant_dashboard_block()
 
 
 def ensure_cashier_permissions():
@@ -342,58 +341,6 @@ def ensure_cash_denominations():
             "sort_order": order,
             "enabled": 1,
         }).insert(ignore_permissions=True)
-
-
-def sync_restaurant_dashboard_block(bootinfo=None):
-    """Keep the Restaurant Dashboard Custom HTML Block in sync with the versioned fixture."""
-    import json
-    import os
-
-    if not frappe.db.exists("DocType", "Custom HTML Block"):
-        return
-    fixture_path = os.path.join(
-        os.path.dirname(__file__), "fixtures", "custom_html_block.json"
-    )
-    if not os.path.exists(fixture_path):
-        return
-    try:
-        with open(fixture_path, encoding="utf-8") as f:
-            rows = json.load(f)
-        updated_any = False
-        for row in rows:
-            block_name = row.get("name")
-            if not block_name or not frappe.db.exists("Custom HTML Block", block_name):
-                continue
-            target_html = row.get("html") or ""
-            target_script = row.get("script") or ""
-            target_style = row.get("style") or ""
-            current = frappe.db.get_value(
-                "Custom HTML Block",
-                block_name,
-                ["html", "script", "style"],
-                as_dict=True,
-            ) or {}
-            if (
-                (current.get("html") or "") == target_html
-                and (current.get("script") or "") == target_script
-                and (current.get("style") or "") == target_style
-            ):
-                continue
-            frappe.db.set_value(
-                "Custom HTML Block",
-                block_name,
-                {
-                    "html": target_html,
-                    "script": target_script,
-                    "style": target_style,
-                },
-                update_modified=False,
-            )
-            updated_any = True
-        if updated_any:
-            frappe.clear_cache(doctype="Custom HTML Block")
-    except Exception:
-        frappe.log_error("Restaurant: dashboard block sync failed")
 
 
 def ensure_sar_print_and_fields():
