@@ -1454,7 +1454,7 @@ class LeafRestaurantPOS {
         const activeOrderKey = this.selectedOrderPreviewName || (this.currentOrder?.name || "__DRAFT__");
 
         return `
-            <div class="rpos-orders-view">
+            <div class="rpos-orders-view ${selectedOrd ? "" : "is-list-only"}">
                 <div class="rpos-orders-main">
                     <div class="rpos-orders-toolbar">
                         <div class="rpos-orders-search-group">
@@ -1515,10 +1515,10 @@ class LeafRestaurantPOS {
                                         <div class="rpos-ord-badges">
                                             <span class="rpos-service-pill" data-service="${this.escape(ord.service_type)}">${this.escape(ord.service_type)}</span>
                                             ${ord.table_label ? `<span class="rpos-table-badge">Mesa ${this.escape(ord.table_label)}</span>` : ""}
-                                            ${(!ord.table_label && custAddr) ? `<span style="font-size:11.5px;color:#475569;margin-left:6px;">${this.escape(custAddr)}</span>` : ""}
+                                            ${(ord.service_type === "Entrega" && custAddr) ? `<span class="rpos-ord-address">${this.escape(custAddr)}</span>` : ""}
                                         </div>
                                     </div>
-                                    <div class="rpos-ord-col-extra" style="display:flex;align-items:center;gap:14px;">
+                                    <div class="rpos-ord-col-extra">
                                         ${ord.scheduled_time ? `
                                             <div style="font-size:11.5px;font-weight:700;color:#0f172a;line-height:1.25;text-align:left;">
                                                 ${schedInfo.dateLine ? `<div>${this.escape(schedInfo.dateLine)}</div>` : ""}
@@ -1547,14 +1547,14 @@ class LeafRestaurantPOS {
                                     </div>
                                     <div class="rpos-ord-col-actions">
                                         ${!ord.is_draft_row ? `
-                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="preview-precuenta" data-order="${this.escape(ord.name)}" title="Ver detalle / Pre-cuenta">i</button>
+                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="order-info" data-order="${this.escape(ord.name)}" title="Detalles de la orden">i</button>
                                             ${ord.status === "En curso" ? `
                                                 <button type="button" class="rpos-ord-act-btn is-trash" data-action="cancel-order-row" data-order="${this.escape(ord.name)}" title="Cancelar orden">
                                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 3a1 1 0 0 0-1 1v1H4a1 1 0 1 0 0 2h1v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7h1a1 1 0 1 0 0-2h-4V4a1 1 0 0 0-1-1H9zm1 2h4v1h-4V5zm-1 5a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7zm4 0a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7z"/></svg>
                                                 </button>
                                             ` : ""}
                                         ` : `
-                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="open-precuenta" title="Ver Pre-cuenta">i</button>
+                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="order-info" data-order="__DRAFT__" title="Detalles de la orden">i</button>
                                             <button type="button" class="rpos-ord-act-btn is-trash" data-action="reset-draft-order" title="Limpiar orden actual">
                                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 3a1 1 0 0 0-1 1v1H4a1 1 0 1 0 0 2h1v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7h1a1 1 0 1 0 0-2h-4V4a1 1 0 0 0-1-1H9zm1 2h4v1h-4V5zm-1 5a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7zm4 0a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7z"/></svg>
                                             </button>
@@ -1568,8 +1568,8 @@ class LeafRestaurantPOS {
                     </div>
                 </div>
 
-                <aside class="rpos-ticket-pane ${selectedOrd ? "" : "is-empty-preview"}">
-                    ${selectedOrd ? `
+                ${selectedOrd ? `
+                <aside class="rpos-ticket-pane">
                         <div class="rpos-ticket-header">
                             <div><strong>${this.escape(selectedOrd.order_name || "Venta directa")}</strong> ${!selectedOrd.is_draft_row ? `(${this.escape(selectedOrd.name)})` : ""}</div>
                             <div>${this.escape(selectedOrd.status)}</div>
@@ -1602,17 +1602,8 @@ class LeafRestaurantPOS {
                             ${selectedOrd.sales_invoice ? `<button type="button" class="rpos-btn-green" data-action="reprint-sar-invoice" data-invoice="${this.escape(selectedOrd.sales_invoice)}" data-order="${this.escape(selectedOrd.name)}">🖨 Factura SAR</button>` : ""}
                             <button type="button" class="rpos-btn-primary" data-action="load-selected-order" data-order="${this.escape(selectedOrd.name)}">Cargar orden</button>
                         </div>
-                    ` : `
-                        <div class="rpos-ticket-empty">
-                            <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:14px;">
-                                <circle cx="9" cy="21" r="1.6" fill="#1e293b"/>
-                                <circle cx="19" cy="21" r="1.6" fill="#1e293b"/>
-                                <path d="M2.5 3h2.8l2.4 11.5a2 2 0 0 0 2 1.5h9.8a2 2 0 0 0 1.9-1.4L23 6H6"/>
-                            </svg>
-                            <div class="rpos-ticket-empty-label">Seleccione una orden o escaneé un código QR.</div>
-                        </div>
-                    `}
                 </aside>
+                ` : ""}
             </div>
         `;
     }
@@ -1846,6 +1837,14 @@ class LeafRestaurantPOS {
             this.selectedLineIndex = -1;
             this.selectedOrderPreviewName = "";
             this.render();
+            return;
+        }
+        if (action === "order-info") {
+            const ordName = el.dataset.order;
+            const ord = ordName === "__DRAFT__"
+                ? this.currentOrder
+                : (this.bootstrap?.orders || []).find(o => o.name === ordName);
+            if (ord) this.openOrderInfoModal(ord);
             return;
         }
         if (action === "preview-precuenta") {
@@ -4965,23 +4964,45 @@ class LeafRestaurantPOS {
         });
     }
 
-    openOrderInfoModal() {
+    formatOrderTimestamp(creationStr) {
+        const [datePart = "", timePart = ""] = String(creationStr || "").trim().split(" ");
+        const [yyyy, mm, dd] = datePart.split("-");
+        if (!(yyyy && mm && dd)) return "Sin guardar";
+        return `${dd}/${mm}/${yyyy} ${timePart.slice(0, 8)}`.trim();
+    }
+
+    openOrderInfoModal(order = this.currentOrder) {
+        const titles = this.formatOrderRowTitles(order);
+        const stage = order.kds_status || "Sin enviar";
+        const field = (label, value) => `
+            <div class="rpos-info-field">
+                <div class="rpos-info-label">${label}</div>
+                <div class="rpos-info-value">${this.escape(value)}</div>
+            </div>
+        `;
         this.createModal(
-            "Información de la Orden y Turno",
+            `Detalles de la orden: ${this.escape(titles.title)}`,
             `
-                <div style="font-size:13.5px;line-height:1.7;">
-                    <div><strong>ID Interno:</strong> ${this.escape(this.currentOrder.name || "Sin guardar")}</div>
-                    <div><strong>Nombre de la Cuenta:</strong> ${this.escape(this.currentOrder.order_name || "N/A")}</div>
-                    <div><strong>Referencia:</strong> ${this.escape(this.currentOrder.reference_note || "N/A")}</div>
-                    <div><strong>Mesero:</strong> ${this.escape(this.currentOrder.waiter_name || "N/A")}</div>
-                    <div><strong>Cliente:</strong> ${this.escape(this.currentOrder.customer_name)} (RTN: ${this.escape(this.currentOrder.tax_id || "Sin RTN")})</div>
-                    <div><strong>Cajero en Turno:</strong> ${this.escape(this.bootstrap?.cashier?.full_name)}</div>
-                    <div><strong>Turno POS:</strong> ${this.escape(this.bootstrap?.opening_shift?.name || "N/A")}</div>
-                    <div><strong>Estado KDS:</strong> ${this.escape(this.currentOrder.kds_status)}</div>
-                </div>
+                <section class="rpos-info-card">
+                    <header class="rpos-info-card-head">
+                        <span class="rpos-info-card-title">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14l-1.5 9h-11z"/><path d="M9 11l3-7 3 7"/></svg>
+                            Información de la orden
+                        </span>
+                        <span class="rpos-info-pill" data-stage="${this.escape(stage)}">${this.escape(stage)}</span>
+                    </header>
+                    <div class="rpos-info-grid">
+                        ${field("Sesión", order.pos_opening_shift || this.bootstrap?.opening_shift?.name || "Sin turno")}
+                        ${field("Referencia de la orden", order.reference_note || "—")}
+                        ${field("Número de recibo", order.name || "Sin guardar")}
+                        ${field("Atendido por", order.waiter_name || "Sin asignar")}
+                        ${field("Hora de orden", this.formatOrderTimestamp(order.creation))}
+                        ${field("Comensales", String(Number(order.guests) || 1))}
+                    </div>
+                </section>
             `,
             `<button type="button" class="rpos-btn-secondary" data-modal-close>Cerrar</button>`,
-            "480px"
+            "620px"
         );
     }
 
