@@ -314,21 +314,13 @@ def ensure_cash_denominations():
     """Seed default Honduras HNL bill and coin denominations idempotently."""
     if not frappe.db.exists("DocType", "Restaurant Cash Denomination"):
         return
-    defaults = (
-        ("Billetes L 500", "Billete", 500.0, 10),
-        ("Billetes L 200", "Billete", 200.0, 20),
-        ("Billetes L 100", "Billete", 100.0, 30),
-        ("Billetes L 50", "Billete", 50.0, 40),
-        ("Billetes L 20", "Billete", 20.0, 50),
-        ("Billetes L 10", "Billete", 10.0, 60),
-        ("Billetes L 5", "Billete", 5.0, 70),
-        ("Billetes L 2", "Billete", 2.0, 80),
-        ("Billetes L 1", "Billete", 1.0, 90),
-        ("Moneda L 0.50", "Moneda", 0.50, 100),
-        ("Moneda L 0.20", "Moneda", 0.20, 110),
-        ("Moneda L 0.10", "Moneda", 0.10, 120),
-        ("Moneda L 0.05", "Moneda", 0.05, 130),
-    )
+    # One list for the seed and the cash count fallback; sort order follows it (10, 20, ...).
+    from restaurant.cash_count import DEFAULT_HNL_DENOMINATIONS, HNL_COIN_DENOMINATIONS
+
+    defaults = [
+        (label, dtype, val, (index + 1) * 10)
+        for index, (dtype, val, label) in enumerate(DEFAULT_HNL_DENOMINATIONS + HNL_COIN_DENOMINATIONS)
+    ]
     for label, dtype, val, order in defaults:
         if frappe.db.exists("Restaurant Cash Denomination", {"denomination_label": label}):
             continue
