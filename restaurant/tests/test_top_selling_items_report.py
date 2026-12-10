@@ -60,6 +60,7 @@ class TestTopSellingItemsReport(TestCase):
             line("Bebida", -1, -10, 10, parent="RETURN"),
             line("Platillo", 2, 100, 50),
             line("Componente", 2, 0, 0, "Incluido en el combo Platillo"),
+            line("Componente", 1, 0, 0, "Extra de Platillo"),
             line("Promoción", 1, 0, 0),
         ]
         filters = {

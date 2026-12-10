@@ -1,12 +1,11 @@
 """Restaurant Order validation and table status synchronization."""
 
-import json
-
 import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
 from restaurant.catalog.taxes import _get_item_tax_rates
+from restaurant.checkout.option_components import resolve_chosen_options
 from restaurant.pos_auth import is_supervisor, is_waiter_only, user_can_invoice
 from restaurant.pos_context import _get_active_user_branch, _get_default_customer, _get_order_company
 from restaurant.pos_settings.stations import GENERAL_STATION, _resolve_command_map
@@ -190,7 +189,6 @@ def validate_order(doc):
     items_by_code = {}
     tax_rate_by_item = {}
     catalog_price_by_item = {}
-    option_price_by_item = {}
     if item_codes:
         for item_row in frappe.get_all(
             "Item",
@@ -212,24 +210,6 @@ def validate_order(doc):
                 catalog_price_by_item[price_row.item_code] = flt(price_row.price_list_rate, 2)
             elif price_row.item_code not in catalog_price_by_item or not selling_pl:
                 catalog_price_by_item.setdefault(price_row.item_code, flt(price_row.price_list_rate, 2))
-        if frappe.db.exists("DocType", "Restaurant Option Group"):
-            opt_groups = frappe.get_all(
-                "Restaurant Option Group",
-                filters={"main_item": ["in", item_codes], "disabled": 0},
-                fields=["name", "main_item"],
-            )
-            group_to_item = {g.name: g.main_item for g in opt_groups}
-            if group_to_item:
-                for opt_row in frappe.get_all(
-                    "Restaurant Dish Option",
-                    filters={"parent": ["in", list(group_to_item.keys())], "parenttype": "Restaurant Option Group"},
-                    fields=["parent", "option_label", "additional_amount"],
-                ):
-                    main_item = group_to_item.get(opt_row.parent)
-                    if main_item and opt_row.option_label:
-                        option_price_by_item.setdefault(main_item, {})[cstr(opt_row.option_label).strip()] = flt(
-                            opt_row.additional_amount, 2
-                        )
 
     allow_rate_change = 0
     if getattr(doc, "pos_profile", None) and frappe.db.exists("POS Profile", doc.pos_profile):
@@ -237,7 +217,9 @@ def validate_order(doc):
     can_override_rate = user_can_invoice() and bool(allow_rate_change)
 
     missing_tax_items = []
-    for row in (doc.items or []):
+    # Option prices come from their configuration, found by option id (or label for older orders).
+    chosen_by_row = resolve_chosen_options(doc.items or [])
+    for row, chosen_options in zip(doc.items or [], chosen_by_row):
         if not row.item_code or row.item_code not in items_by_code:
             frappe.throw(_("Selecciona un producto o platillo válido en cada línea de la orden."))
         item_info = items_by_code[row.item_code]
@@ -259,29 +241,11 @@ def validate_order(doc):
             if row.base_rate == 0 and catalog_rate > 0:
                 row.base_rate = catalog_rate
 
-        # Recompute options_rate from authoritative Restaurant Dish Option records when available
-        item_opt_map = option_price_by_item.get(row.item_code)
-        raw_opts_json = cstr(getattr(row, "selected_options_json", "") or "").strip()
-        if raw_opts_json:
-            try:
-                parsed_opts = json.loads(raw_opts_json)
-            except Exception:
-                parsed_opts = []
-            if isinstance(parsed_opts, list) and item_opt_map is not None:
-                row.options_rate = flt(
-                    sum(
-                        flt(item_opt_map.get(cstr(o.get("option_label") or "").strip(), 0.0), 2)
-                        for o in parsed_opts
-                        if isinstance(o, dict)
-                    ),
-                    2,
-                )
-            elif not parsed_opts:
-                row.options_rate = 0.0
-            else:
-                row.options_rate = max(0.0, flt(row.options_rate, 2))
+        if chosen_options is not None:
+            row.options_rate = flt(sum(flt(option.additional_amount, 2) for option in chosen_options), 2)
         else:
-            row.options_rate = 0.0 if item_opt_map is not None else max(0.0, flt(row.options_rate, 2))
+            # A dish without configured options keeps its price unless the order says no options.
+            row.options_rate = 0.0 if cstr(row.get("selected_options_json")).strip() == "[]" else max(0.0, flt(row.options_rate, 2))
 
         row.discount_percentage = min(100.0, max(0.0, flt(row.discount_percentage, 2)))
         if is_waiter_only() and row.discount_percentage > 0:

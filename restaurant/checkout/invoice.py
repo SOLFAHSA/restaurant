@@ -5,8 +5,8 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, nowdate, nowtime
 
 from restaurant.checkout.accounts import _resolve_payment_account, _resolve_service_income_account
-from restaurant.checkout.combos import get_combo_components
 from restaurant.checkout.discounts import _approve_checkout_discounts
+from restaurant.checkout.option_components import get_option_components
 from restaurant.checkout.stock import _invoice_has_stock_items
 from restaurant.orders.serialization import _get_areas_with_live_tables, _serialize_order
 from restaurant.orders.validation import validate_order
@@ -194,7 +194,7 @@ def pay_and_invoice_order(
         for key, value in (("warehouse", warehouse), ("income_account", income_account), ("cost_center", cost_center))
         if value
     }
-    for row, components in zip(billable_rows, get_combo_components(billable_rows)):
+    for row, components in zip(billable_rows, get_option_components(billable_rows)):
         desc_parts = [row.item_name or row.item_code]
         if row.options_summary:
             desc_parts.append(f"Opciones: {row.options_summary}")
@@ -212,12 +212,12 @@ def pay_and_invoice_order(
             **line_defaults,
         }
         invoice_items.append(item_entry)
-        # Combo components go at zero so the native invoice moves (and reverts) their stock.
+        # Combo choices and extras go at zero so the native invoice moves (and reverts) their stock.
         for component in components:
             invoice_items.append({
                 "item_code": component.item_code,
                 "item_name": component.item_name,
-                "description": _("Incluido en el combo {0}").format(row.item_name or row.item_code),
+                "description": component.description,
                 "qty": component.qty,
                 "uom": component.uom,
                 "rate": 0,

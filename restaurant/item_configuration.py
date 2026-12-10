@@ -134,7 +134,13 @@ def save_option_group(item_code, group, item_modified):
     options = _parse_list(group.get("options"), MAX_GROUP_OPTIONS, _("opciones"))
     if any(not isinstance(row, dict) for row in options):
         frappe.throw(_("Las opciones del grupo no son válidas."))
-    document.set("options", [{field: row[field] for field in OPTION_FIELDS if field in row} for row in options])
+    # An option keeps its id when edited, so open orders that chose it still find it after a rename.
+    current_ids = {row.name for row in document.get("options") or []}
+    document.set("options", [
+        {**({"name": row["name"]} if row.get("name") in current_ids else {}),
+         **{field: row[field] for field in OPTION_FIELDS if field in row}}
+        for row in options
+    ])
     document.save()
     return get_configuration(item.name)
 
@@ -260,12 +266,15 @@ def validate_option_group(doc):
             row.qty = float(combo_qty)
             row.uom = combo_uom
             continue
-        if not cint(item.get("restaurant_recipe_enabled")) or not bundle or not base_items:
-            frappe.throw(_("Las opciones que afectan componentes requieren una receta configurada y habilitada."))
-        bundle.check_permission("read")
-        ingredient, _qty, _uom = _component(item.name, row.item_code, row.qty, row.uom)
+        # An empty quantity means one unit, as in combos.
+        ingredient, quantity, _factor = _component(item.name, row.item_code, 1 if row.qty in (None, "") else row.qty, row.uom)
+        row.qty = float(quantity)
         row.uom = row.uom or ingredient.stock_uom
         if row.effect == "Sustituir componente":
+            # Only a substitution changes the recipe; an extra moves its own item.
+            if not cint(item.get("restaurant_recipe_enabled")) or not bundle or not base_items:
+                frappe.throw(_("Sustituir componente requiere una receta configurada y habilitada."))
+            bundle.check_permission("read")
             if not row.replaces_item or row.replaces_item not in base_items:
                 frappe.throw(_("El componente a sustituir debe pertenecer a la receta base."))
             if row.replaces_item == row.item_code:

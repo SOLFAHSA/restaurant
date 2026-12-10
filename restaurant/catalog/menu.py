@@ -74,12 +74,13 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
     if has_item_color:
         item_fields.append("restaurant_color")
 
+    # The Item checkbox decides what the restaurant sells; other businesses keep their own POS.
     item_filters = {
+        "restaurant_pos_visible": 1,
         "disabled": 0,
         "is_sales_item": 1,
         "has_variants": 0,
         "is_fixed_asset": 0,
-        "item_group": ["not in", ["Servicios", "Sub-ensambles", "Materia prima"]],
     }
     if allowed_categories:
         expanded_groups = _expand_item_groups(allowed_categories)
@@ -123,6 +124,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 "Restaurant Dish Option",
                 filters={"parent": ["in", group_names], "parenttype": "Restaurant Option Group"},
                 fields=[
+                    "name",
                     "parent",
                     "option_label",
                     "effect",
@@ -148,6 +150,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 "currency": grp.currency or "HNL",
                 "options": [
                     {
+                        "option_id": o.name,
                         "option_label": o.option_label,
                         "effect": o.effect,
                         "item_code": o.item_code or "",

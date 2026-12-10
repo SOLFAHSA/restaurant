@@ -94,7 +94,7 @@ def _seed_records(root_group, summary):
         _ensure("Item", {"name": item_code}, {
             "item_code": item_code, "item_name": label + " (demostración)",
             "item_group": GROUP, "stock_uom": UNIT, "is_stock_item": 0,
-            "is_sales_item": 1, "is_purchase_item": 0, "disabled": 0,
+            "is_sales_item": 1, "is_purchase_item": 0, "disabled": 0, "restaurant_pos_visible": 1,
             "standard_rate": 0, "opening_stock": 0,
             "description": "Producto ficticio del catálogo de demostración del restaurante.",
         }, summary)
