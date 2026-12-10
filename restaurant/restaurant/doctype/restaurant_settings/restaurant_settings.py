@@ -8,6 +8,7 @@ from frappe.utils import cint, flt
 
 from restaurant.pos_auth import SUPERVISOR_ROLES
 from restaurant.pos_settings.config import get_profile_preferences, set_profile_payments, store_idle_settings
+from restaurant.pos_settings.stations import get_default_preset, set_default_preset
 from restaurant.utils import validate_image_upload
 
 
@@ -18,8 +19,13 @@ def _assert_settings_admin():
 
 
 class RestaurantSettings(Document):
+    def onload(self):
+        # Show the real default: it lives on Restaurant Order Preset.is_default.
+        self.default_preset = get_default_preset()
+
     def validate(self):
         _assert_settings_admin()
+        set_default_preset(self.default_preset)
         self._validate_uploaded_images()
         self._sync_self_order_flags()
         self._sync_wallpaper_defaults()
@@ -85,7 +91,6 @@ class RestaurantSettings(Document):
         return {
             "pos_profile": self.pos_profile or "",
             "company": self.company or "",
-            "default_preset": self.default_preset or "Comer en el local",
             # Self-order
             "enable_self_order": cint(self.enable_self_order),
             "self_order_channels": self.self_order_channels or "Ambos canales",

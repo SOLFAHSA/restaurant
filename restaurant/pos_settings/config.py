@@ -12,6 +12,7 @@ from restaurant.pos_context import (
     _require_manager_user,
     _require_pos_user,
 )
+from restaurant.pos_settings.stations import get_default_preset, set_default_preset
 
 
 def get_profile_preferences(pos_profile):
@@ -27,7 +28,6 @@ def _get_effective_rpos_config(pos_profile=None):
     """Merge Restaurant Settings single doc with per-profile defaults."""
     cfg = {
         "pos_profile": pos_profile or "",
-        "default_preset": "Comer en el local",
         "enable_self_order": 0,
         "self_order_channels": "Ambos canales",
         "enable_mobile_self_order": 0,
@@ -64,7 +64,7 @@ def _get_effective_rpos_config(pos_profile=None):
         try:
             rs = frappe.get_single("Restaurant Settings")
             for key in (
-                "default_preset", "enable_self_order", "self_order_channels",
+                "enable_self_order", "self_order_channels",
                 "enable_mobile_self_order", "enable_kiosk_self_order",
                 "auto_validate_orders", "tips_enabled", "enable_rounded_total",
                 "show_product_images", "show_category_images", "group_by_category",
@@ -200,7 +200,7 @@ def get_restaurant_pos_config(pos_profile=None):
             "enabled_areas": [],
             "presets": [],
             "enabled_presets": [],
-            "default_preset": "Comer en el local",
+            "default_preset": get_default_preset(),
             "payments": [],
             "all_payment_methods": [],
             "enable_rounded_total": 0,
@@ -283,7 +283,7 @@ def get_restaurant_pos_config(pos_profile=None):
         "enabled_areas": pref.get("enabled_areas", [a.name for a in areas if not a.get("disabled")]),
         "presets": presets,
         "enabled_presets": pref.get("enabled_presets", [p.preset_name for p in presets if not p.get("disabled")]),
-        "default_preset": pref.get("default_preset", "Comer en el local"),
+        "default_preset": get_default_preset(),
         "payments": payments,
         "all_payment_methods": all_payment_methods,
         "enable_rounded_total": 0 if cint(prof_doc.disable_rounded_total) else 1,
@@ -363,7 +363,11 @@ def save_restaurant_pos_config(pos_profile, config):
 
     # 2. Persist extended profile configuration
     pref_key = f"rpos_cfg_{pos_profile}"
-    profile_preferences = {key: value for key, value in config.items() if key not in ("payments", "enabled_payments")}
+    # The default preset lives on Restaurant Order Preset.is_default, never in the profile preferences.
+    set_default_preset(config.get("default_preset"))
+    profile_preferences = {
+        key: value for key, value in config.items() if key not in ("payments", "enabled_payments", "default_preset")
+    }
     frappe.db.set_default(pref_key, json.dumps(profile_preferences))
 
     # 3. Synchronize global wallpaper settings if provided
@@ -393,5 +397,5 @@ def get_self_order_config(pos_profile=None):
         "channels": cfg.get("self_order_channels") or "Ambos canales",
         "mobile_enabled": mobile_ok,
         "kiosk_enabled": kiosk_ok,
-        "default_preset": cfg.get("default_preset") or "Comer en el local",
+        "default_preset": get_default_preset(),
     }
