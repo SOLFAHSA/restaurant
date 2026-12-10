@@ -88,7 +88,7 @@ def _get_effective_rpos_config(pos_profile=None):
                     r.item_group for r in rs.allowed_categories if r.item_group
                 ]
         except Exception:
-            pass
+            frappe.log_error("Restaurant: reading Restaurant Settings for the POS failed")
 
     if pos_profile:
         for k, v in get_profile_preferences(pos_profile).items():
@@ -122,7 +122,7 @@ def get_pos_idle_settings():
                 "show_clock": cint(bool(settings.idle_wallpaper_show_clock)),
             }
         except Exception:
-            pass
+            frappe.log_error("Restaurant: reading POS idle settings failed")
 
     raw_enabled = frappe.db.get_default("rpos_idle_wallpaper_enabled")
     raw_timeout = frappe.db.get_default("rpos_idle_wallpaper_timeout_seconds")

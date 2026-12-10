@@ -393,7 +393,7 @@ def sync_restaurant_dashboard_block(bootinfo=None):
         if updated_any:
             frappe.clear_cache(doctype="Custom HTML Block")
     except Exception:
-        pass
+        frappe.log_error("Restaurant: dashboard block sync failed")
 
 
 def ensure_sar_print_and_fields():
@@ -478,7 +478,7 @@ def ensure_sar_print_and_fields():
             if current_val in (1, "1"):
                 frappe.db.set_value("Restaurant Settings", None, "enable_rounded_total", 0)
         except Exception:
-            pass
+            frappe.log_error("Restaurant: disabling rounded total failed")
 
 
 def backfill_historical_branches():
@@ -526,6 +526,6 @@ def backfill_historical_branches():
                 """
             )
     except Exception:
-        pass
+        frappe.log_error("Restaurant: historical branch backfill failed")
 
 

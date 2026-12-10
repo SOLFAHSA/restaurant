@@ -184,7 +184,7 @@ def log_restaurant_audit(
             doc = frappe.get_doc("Restaurant Order", order_name)
             doc.add_comment("Info", subject)
         except Exception:
-            pass
+            frappe.log_error("Restaurant: audit comment on order failed")
     return op_id
 
 
