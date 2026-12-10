@@ -70,7 +70,6 @@ def ensure_link_permissions():
     ensure_pos_profile_branch_field()
     ensure_cash_denominations()
     ensure_sar_print_and_fields()
-    backfill_historical_branches()
     ensure_restaurant_role_profiles()
     ensure_waiter_module_profile()
 
@@ -418,53 +417,3 @@ def ensure_sar_print_and_fields():
                 frappe.db.set_value("Restaurant Settings", None, "enable_rounded_total", 0)
         except Exception:
             frappe.log_error("Restaurant: disabling rounded total failed")
-
-
-def backfill_historical_branches():
-    """Backfill Branch on historical Restaurant Orders and Cash Counts after schema migration."""
-    try:
-        if frappe.db.has_column("Restaurant Order", "branch"):
-            if frappe.db.has_column("Restaurant Table", "branch"):
-                frappe.db.sql(
-                    """
-                    UPDATE `tabRestaurant Order` ord
-                    INNER JOIN `tabRestaurant Table` tbl ON tbl.name = ord.restaurant_table
-                    SET ord.branch = tbl.branch
-                    WHERE (ord.branch IS NULL OR ord.branch = '')
-                      AND tbl.branch IS NOT NULL AND tbl.branch != ''
-                    """
-                )
-            if frappe.db.has_column("Restaurant Area", "branch"):
-                frappe.db.sql(
-                    """
-                    UPDATE `tabRestaurant Order` ord
-                    INNER JOIN `tabRestaurant Area` area ON area.name = ord.restaurant_area
-                    SET ord.branch = area.branch
-                    WHERE (ord.branch IS NULL OR ord.branch = '')
-                      AND area.branch IS NOT NULL AND area.branch != ''
-                    """
-                )
-            if frappe.db.has_column("POS Profile", "branch"):
-                frappe.db.sql(
-                    """
-                    UPDATE `tabRestaurant Order` ord
-                    INNER JOIN `tabPOS Profile` prof ON prof.name = ord.pos_profile
-                    SET ord.branch = prof.branch
-                    WHERE (ord.branch IS NULL OR ord.branch = '')
-                      AND prof.branch IS NOT NULL AND prof.branch != ''
-                    """
-                )
-        if frappe.db.has_column("Restaurant Cash Count", "branch") and frappe.db.has_column("POS Profile", "branch"):
-            frappe.db.sql(
-                """
-                UPDATE `tabRestaurant Cash Count` rcc
-                INNER JOIN `tabPOS Profile` prof ON prof.name = rcc.pos_profile
-                SET rcc.branch = prof.branch
-                WHERE (rcc.branch IS NULL OR rcc.branch = '')
-                  AND prof.branch IS NOT NULL AND prof.branch != ''
-                """
-            )
-    except Exception:
-        frappe.log_error("Restaurant: historical branch backfill failed")
-
-
