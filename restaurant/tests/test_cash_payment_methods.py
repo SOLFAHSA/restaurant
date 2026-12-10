@@ -5,7 +5,11 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.cash.payment_methods import get_cash_modes_of_payment, resolve_cash_mode_of_payment
+from restaurant.cash.payment_methods import (
+    fill_profile_cash_mode,
+    get_cash_modes_of_payment,
+    resolve_cash_mode_of_payment,
+)
 from restaurant.cash_count import _classify_payment_method
 
 
@@ -46,3 +50,20 @@ class TestCashPaymentMethods(FrappeTestCase):
         frappe.db.set_value("POS Profile", profile[0], "posa_cash_mode_of_payment", self.card)
         self.assertEqual(resolve_cash_mode_of_payment(profile[0], [self.real_cash, self.card]), self.card)
         self.assertEqual(resolve_cash_mode_of_payment(profile[0], [self.real_cash]), self.real_cash)
+
+    def test_profile_without_cash_mode_gets_its_native_cash_payment(self):
+        if not frappe.get_meta("POS Profile").has_field("posa_cash_mode_of_payment"):
+            self.skipTest("POS Awesome is not installed")
+        self.assertIn(
+            "restaurant.cash.payment_methods.fill_profile_cash_mode",
+            frappe.get_hooks("doc_events")["POS Profile"]["validate"],
+        )
+        profile = frappe.new_doc("POS Profile")
+        for mode in (self.card, self.bank_named_cash, self.real_cash):
+            profile.append("payments", {"mode_of_payment": mode})
+        fill_profile_cash_mode(profile)
+        self.assertEqual(profile.posa_cash_mode_of_payment, self.real_cash)
+
+        profile.posa_cash_mode_of_payment = self.card
+        fill_profile_cash_mode(profile)
+        self.assertEqual(profile.posa_cash_mode_of_payment, self.card)

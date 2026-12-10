@@ -76,7 +76,10 @@ doc_events = {
         "on_update": "restaurant.item_configuration.sync_recipe_bundle_status",
     },
     "POS Profile": {
-        "validate": "restaurant.checkout.accounts.validate_pos_profile_tip_account",
+        "validate": [
+            "restaurant.cash.payment_methods.fill_profile_cash_mode",
+            "restaurant.checkout.accounts.validate_pos_profile_tip_account",
+        ],
     },
     "Product Bundle": {
         "validate": "restaurant.item_configuration.validate_managed_bundle",
