@@ -7,7 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, flt
 
 from restaurant.pos_auth import SUPERVISOR_ROLES
-from restaurant.pos_settings.config import get_profile_preferences, set_profile_payments
+from restaurant.pos_settings.config import get_profile_preferences, set_profile_payments, store_idle_settings
 from restaurant.utils import validate_image_upload
 
 
@@ -55,15 +55,13 @@ class RestaurantSettings(Document):
         if minutes < 0.1:
             minutes = 2.0
             self.idle_wallpaper_minutes = minutes
-        timeout_seconds = int(round(minutes * 60))
-
-        frappe.db.set_default("rpos_idle_wallpaper_enabled", "1" if cint(self.idle_wallpaper_enabled) else "0")
-        frappe.db.set_default("rpos_idle_wallpaper_show_clock", "1" if cint(self.idle_wallpaper_show_clock) else "0")
-        frappe.db.set_default("rpos_idle_wallpaper_timeout_seconds", str(timeout_seconds))
-        if self.idle_wallpaper_background:
-            frappe.db.set_default("rpos_idle_wallpaper_background_url", str(self.idle_wallpaper_background))
-        if self.idle_wallpaper_logo:
-            frappe.db.set_default("rpos_idle_wallpaper_logo_url", str(self.idle_wallpaper_logo))
+        store_idle_settings(
+            enabled=self.idle_wallpaper_enabled,
+            timeout_seconds=int(round(minutes * 60)),
+            background_url=self.idle_wallpaper_background or None,
+            logo_url=self.idle_wallpaper_logo or None,
+            show_clock=self.idle_wallpaper_show_clock,
+        )
 
     def _build_config_payload(self):
         minutes = flt(self.idle_wallpaper_minutes or 2.0)

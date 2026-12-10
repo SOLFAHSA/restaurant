@@ -147,6 +147,11 @@ def get_pos_idle_settings():
 def save_pos_idle_settings(enabled=1, timeout_seconds=120, background_url=None, logo_url=None, show_clock=1):
     """Persist POS inactivity wallpaper settings in global defaults."""
     _require_manager_user()
+    return store_idle_settings(enabled, timeout_seconds, background_url, logo_url, show_clock)
+
+
+def store_idle_settings(enabled=1, timeout_seconds=120, background_url=None, logo_url=None, show_clock=1):
+    """Write the inactivity wallpaper defaults; callers check permissions. None keeps an image unchanged."""
     clean_enabled = 1 if cint(enabled) else 0
     clean_show_clock = 1 if cint(show_clock) else 0
     clean_timeout = max(5, min(7200, cint(timeout_seconds or 120)))
