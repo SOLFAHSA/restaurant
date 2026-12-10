@@ -564,7 +564,7 @@ def publish_kds_realtime_update(doc=None, method=None, order_name=None, source="
         }
         frappe.publish_realtime("restaurant_kds_update", payload, after_commit=True)
     except Exception:
-        pass
+        frappe.log_error("Restaurant: KDS realtime update failed")
 
 
 def _mutation_result(doc, display, ticket, eligible):

@@ -1231,17 +1231,6 @@
     gap: 28px;
 }
 
-.rpos-ord-sched-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px 11px;
-    border-radius: 999px;
-    background: #ef4444;
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 11.5px;
-}
 
 .rpos-ord-takeout-ind {
     display: inline-flex;
@@ -2991,8 +2980,8 @@
     margin-top: 16px;
 }
 
-/* Odoo-style Cierre de Caja Registradora modal (LEAF styling) */
-.rpos-odoo-modal-title {
+/* Cash register closing modal */
+.rpos-close-modal-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3001,24 +2990,24 @@
     padding-right: 12px;
 }
 
-.rpos-odoo-orders-summary {
+.rpos-close-orders-summary {
     font-size: 13px;
     font-weight: 700;
     color: #0f172a;
     font-variant-numeric: tabular-nums;
 }
 
-.rpos-odoo-body {
+.rpos-close-body {
     position: relative;
 }
 
-.rpos-odoo-methods {
+.rpos-close-methods {
     display: flex;
     flex-direction: column;
     gap: 14px;
 }
 
-.rpos-odoo-method-head {
+.rpos-close-method-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -3029,11 +3018,11 @@
     margin-bottom: 4px;
 }
 
-.rpos-odoo-method-exp {
+.rpos-close-method-exp {
     font-variant-numeric: tabular-nums;
 }
 
-.rpos-odoo-tree {
+.rpos-close-tree {
     border-left: 2px solid #cbd5e1;
     margin-left: 8px;
     padding-left: 12px;
@@ -3042,7 +3031,7 @@
     gap: 3px;
 }
 
-.rpos-odoo-line {
+.rpos-close-line {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3052,22 +3041,22 @@
     font-variant-numeric: tabular-nums;
 }
 
-.rpos-odoo-line.is-toggle {
+.rpos-close-line.is-toggle {
     cursor: pointer;
     user-select: none;
 }
 
-.rpos-odoo-line.is-toggle:hover {
+.rpos-close-line.is-toggle:hover {
     color: #0f172a;
 }
 
-.rpos-odoo-caret {
+.rpos-close-caret {
     display: inline-block;
     width: 12px;
     font-size: 11px;
 }
 
-.rpos-odoo-mv-sublist {
+.rpos-close-mv-sublist {
     margin: 2px 0 4px 12px;
     padding: 5px 8px;
     background: #f8fafc;
@@ -3078,11 +3067,11 @@
     gap: 3px;
 }
 
-.rpos-odoo-mv-sublist[hidden] {
+.rpos-close-mv-sublist[hidden] {
     display: none;
 }
 
-.rpos-odoo-mv-subrow {
+.rpos-close-mv-subrow {
     display: flex;
     justify-content: space-between;
     gap: 10px;
@@ -3091,30 +3080,30 @@
     font-variant-numeric: tabular-nums;
 }
 
-.rpos-odoo-mv-empty {
+.rpos-close-mv-empty {
     font-size: 11.5px;
     color: #94a3b8;
 }
 
-.rpos-odoo-line.is-diff.has-diff {
+.rpos-close-line.is-diff.has-diff {
     color: #b91c1c;
     font-weight: 700;
 }
 
-.rpos-odoo-divider {
+.rpos-close-divider {
     border: 0;
     border-top: 1px solid #e2e8f0;
     margin: 14px 0;
 }
 
-.rpos-odoo-inputs-grid {
+.rpos-close-inputs-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 12px;
     margin-bottom: 12px;
 }
 
-.rpos-odoo-input-lbl {
+.rpos-close-input-lbl {
     display: block;
     font-size: 12.5px;
     font-weight: 700;
@@ -3122,13 +3111,13 @@
     margin-bottom: 5px;
 }
 
-.rpos-odoo-input-row {
+.rpos-close-input-row {
     display: flex;
     align-items: center;
     gap: 6px;
 }
 
-.rpos-odoo-input-box {
+.rpos-close-input-box {
     flex: 1;
     display: flex;
     align-items: center;
@@ -3139,12 +3128,12 @@
     height: 38px;
 }
 
-.rpos-odoo-input-box:focus-within {
+.rpos-close-input-box:focus-within {
     border-color: var(--rpos-accent, #0284c7);
     box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.14);
 }
 
-.rpos-odoo-input-box input {
+.rpos-close-input-box input {
     flex: 1;
     min-width: 0;
     border: 0;
@@ -3156,7 +3145,7 @@
     color: #0f172a;
 }
 
-.rpos-odoo-clear-btn {
+.rpos-close-clear-btn {
     border: 0;
     background: transparent;
     color: #64748b;
@@ -3166,11 +3155,11 @@
     cursor: pointer;
 }
 
-.rpos-odoo-clear-btn:hover {
+.rpos-close-clear-btn:hover {
     color: #0f172a;
 }
 
-.rpos-odoo-denom-btn {
+.rpos-close-denom-btn {
     height: 38px;
     width: 38px;
     border: 1px solid #cbd5e1;
@@ -3181,20 +3170,20 @@
     flex-shrink: 0;
 }
 
-.rpos-odoo-denom-btn:hover {
+.rpos-close-denom-btn:hover {
     background: #e2e8f0;
 }
 
-.rpos-odoo-note-wrap {
+.rpos-close-note-wrap {
     margin-top: 4px;
 }
 
-.rpos-odoo-note {
+.rpos-close-note {
     width: 100%;
     resize: vertical;
 }
 
-.rpos-odoo-footer {
+.rpos-close-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3203,15 +3192,15 @@
     width: 100%;
 }
 
-.rpos-odoo-footer-left,
-.rpos-odoo-footer-right {
+.rpos-close-footer-left,
+.rpos-close-footer-right {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
 }
 
-.rpos-odoo-warn-overlay {
+.rpos-close-warn-overlay {
     position: absolute;
     inset: 0;
     background: rgba(15, 23, 42, 0.35);
@@ -3223,11 +3212,11 @@
     z-index: 20;
 }
 
-.rpos-odoo-warn-overlay[hidden] {
+.rpos-close-warn-overlay[hidden] {
     display: none;
 }
 
-.rpos-odoo-warn-card {
+.rpos-close-warn-card {
     background: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 12px;
@@ -3237,21 +3226,21 @@
     max-width: 440px;
 }
 
-.rpos-odoo-warn-head {
+.rpos-close-warn-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 10px;
 }
 
-.rpos-odoo-warn-head h4 {
+.rpos-close-warn-head h4 {
     margin: 0;
     font-size: 17px;
     font-weight: 800;
     color: #0f172a;
 }
 
-.rpos-odoo-warn-x {
+.rpos-close-warn-x {
     border: 0;
     background: transparent;
     color: #64748b;
@@ -3259,14 +3248,14 @@
     cursor: pointer;
 }
 
-.rpos-odoo-warn-msg {
+.rpos-close-warn-msg {
     margin: 0 0 12px;
     font-size: 13.5px;
     color: #334155;
     line-height: 1.45;
 }
 
-.rpos-odoo-warn-summary {
+.rpos-close-warn-summary {
     background: #fef2f2;
     border: 1px solid #fecaca;
     border-radius: 8px;
@@ -3277,7 +3266,7 @@
     gap: 4px;
 }
 
-.rpos-odoo-warn-item {
+.rpos-close-warn-item {
     display: flex;
     justify-content: space-between;
     font-size: 12.5px;
@@ -3285,49 +3274,17 @@
     font-variant-numeric: tabular-nums;
 }
 
-.rpos-odoo-warn-actions {
+.rpos-close-warn-actions {
     display: flex;
     align-items: center;
     gap: 8px;
 }
 
 /* POS Settings & Wallpaper Modal */
-.rpos-settings-container {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
 
-.rpos-settings-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 20px;
-}
 
-.rpos-settings-card-header {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid #f1f5f9;
-}
 
-.rpos-settings-card-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 8px;
-    background: #f3e8f0;
-    color: #714b67;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
 
-.rpos-settings-card-icon svg {
-    stroke: #714b67;
-}
 
 /* Fullscreen Idle Screensaver / Wallpaper */
 .rpos-idle-screensaver {
@@ -3482,19 +3439,8 @@
     50% { opacity: 1; transform: scale(1.02); }
 }
 
-.rpos-shell.is-dark-mode .rpos-settings-card {
-    background: #1e293b;
-    border-color: #334155;
-}
 
-.rpos-shell.is-dark-mode .rpos-settings-card-header {
-    border-bottom-color: #334155;
-}
 
-.rpos-shell.is-dark-mode .rpos-settings-card-icon {
-    background: #3b2035;
-    color: #d8b4e2;
-}
 
 /* Large Touch Scrollbars mode from Restaurant Settings */
 .rpos-shell.is-large-scrollbars *::-webkit-scrollbar {

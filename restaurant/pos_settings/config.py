@@ -14,6 +14,15 @@ from restaurant.pos_context import (
 )
 
 
+def get_profile_preferences(pos_profile):
+    """POS preferences saved for one profile (rpos_cfg_<profile>); {} when missing or unreadable."""
+    try:
+        preferences = frappe.parse_json(frappe.db.get_default(f"rpos_cfg_{pos_profile}") or "{}")
+    except ValueError:
+        return {}
+    return dict(preferences) if isinstance(preferences, dict) else {}
+
+
 def _get_effective_rpos_config(pos_profile=None):
     """Merge Restaurant Settings single doc with per-profile defaults."""
     cfg = {
@@ -79,18 +88,12 @@ def _get_effective_rpos_config(pos_profile=None):
                     r.item_group for r in rs.allowed_categories if r.item_group
                 ]
         except Exception:
-            pass
+            frappe.log_error("Restaurant: reading Restaurant Settings for the POS failed")
 
     if pos_profile:
-        raw_pref = frappe.db.get_default(f"rpos_cfg_{pos_profile}")
-        if raw_pref:
-            try:
-                pref = json.loads(raw_pref) if isinstance(raw_pref, str) else dict(raw_pref)
-                for k, v in pref.items():
-                    if k != "enabled_payments" and v is not None:
-                        cfg[k] = v
-            except Exception:
-                pass
+        for k, v in get_profile_preferences(pos_profile).items():
+            if k != "enabled_payments" and v is not None:
+                cfg[k] = v
         if frappe.db.exists("POS Profile", pos_profile):
             prof_doc = frappe.get_doc("POS Profile", pos_profile)
             cfg["show_product_images"] = 0 if cint(prof_doc.hide_images) else cint(cfg.get("show_product_images", 1))
@@ -119,7 +122,7 @@ def get_pos_idle_settings():
                 "show_clock": cint(bool(settings.idle_wallpaper_show_clock)),
             }
         except Exception:
-            pass
+            frappe.log_error("Restaurant: reading POS idle settings failed")
 
     raw_enabled = frappe.db.get_default("rpos_idle_wallpaper_enabled")
     raw_timeout = frappe.db.get_default("rpos_idle_wallpaper_timeout_seconds")
@@ -166,7 +169,7 @@ def save_pos_idle_settings(enabled=1, timeout_seconds=120, background_url=None, 
 
 @frappe.whitelist()
 def get_restaurant_pos_config(pos_profile=None):
-    """Retrieve full configuration matching the Odoo-style restaurant POS settings screen."""
+    """Return the full configuration shown on the restaurant POS settings screen."""
     _require_pos_user()
     company = _get_default_company()
     all_profiles = frappe.get_all(
@@ -259,14 +262,7 @@ def get_restaurant_pos_config(pos_profile=None):
     for p in presets:
         p["disabled"] = 0 if cint(p.get("enabled", 1)) else 1
 
-    pref_key = f"rpos_cfg_{pos_profile}"
-    raw_pref = frappe.db.get_default(pref_key)
-    pref = {}
-    if raw_pref:
-        try:
-            pref = json.loads(raw_pref) if isinstance(raw_pref, str) else raw_pref
-        except Exception:
-            pref = {}
+    pref = get_profile_preferences(pos_profile)
 
     idle_settings = get_pos_idle_settings()
 
@@ -309,10 +305,9 @@ def get_restaurant_pos_config(pos_profile=None):
 
 @frappe.whitelist(methods=["POST"])
 def save_restaurant_pos_config(pos_profile, config):
-    """Save full configuration matching the Odoo-style restaurant POS settings screen."""
+    """Save the full configuration edited on the restaurant POS settings screen."""
     _require_manager_user()
-    if isinstance(config, str):
-        config = json.loads(config)
+    config = frappe.parse_json(config)
 
     if not pos_profile or not frappe.db.exists("POS Profile", pos_profile):
         frappe.throw(_("El Perfil de Punto de Venta especificado no existe."))

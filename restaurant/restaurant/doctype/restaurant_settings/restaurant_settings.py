@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt
 
+from restaurant.pos_settings.config import get_profile_preferences
 from restaurant.utils import validate_image_upload
 
 
@@ -152,13 +153,7 @@ class RestaurantSettings(Document):
             prof_doc.save(ignore_permissions=True)
 
             pref_key = f"rpos_cfg_{self.pos_profile}"
-            raw_existing = frappe.db.get_default(pref_key)
-            existing = {}
-            if raw_existing:
-                try:
-                    existing = json.loads(raw_existing) if isinstance(raw_existing, str) else dict(raw_existing)
-                except Exception:
-                    existing = {}
+            existing = get_profile_preferences(self.pos_profile)
             existing.update(payload)
             frappe.db.set_default(pref_key, json.dumps(existing))
         else:
@@ -196,14 +191,7 @@ def load_profile_settings(pos_profile=None):
             "is_default": is_def,
         })
 
-    pref_key = f"rpos_cfg_{pos_profile}"
-    raw_pref = frappe.db.get_default(pref_key)
-    pref = {}
-    if raw_pref:
-        try:
-            pref = json.loads(raw_pref) if isinstance(raw_pref, str) else dict(raw_pref)
-        except Exception:
-            pref = {}
+    pref = get_profile_preferences(pos_profile)
 
     return {
         "company": prof_doc.company,

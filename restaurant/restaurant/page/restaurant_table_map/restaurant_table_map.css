@@ -397,7 +397,7 @@
 	text-transform: none;
 }
 
-/* Operational Mode Table Styling (Odoo style translucent/solid status overlay) */
+/* Operational mode: translucent or solid table status overlay */
 .rtm-app.is-operational .rtm-props-bar,
 .rtm-app.is-operational .rtm-el-controls {
 	display: none;
@@ -440,7 +440,7 @@
 .rtm-op-badge strong { font-size: 15px; line-height: 1.1; }
 .rtm-op-badge span { font-size: 10px; font-weight: 600; margin-top: 2px; }
 
-/* Modal "Seleccione un Elemento" matching screenshot */
+/* Element picker modal */
 .rtm-modal-backdrop {
 	position: fixed;
 	inset: 0;

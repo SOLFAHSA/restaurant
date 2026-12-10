@@ -2348,7 +2348,7 @@ class LeafRestaurantPOS {
         return backdrop;
     }
 
-    /* 1. Apertura de Punto de Venta (diseño POS Awesome OpeningDialog) */
+    /* 1. POS opening dialog (same layout as the POS Awesome OpeningDialog) */
     openShiftDialog() {
         if (!this.canInvoice()) {
             frappe.show_alert({
@@ -2622,7 +2622,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 3. Modal de Opciones / Extras / Combo de Platillos */
+    /* 3. Dish options, extras and combo modal */
     openDishOptionsModal(item) {
         const groups = item.option_groups || [];
         const selectionsByGroup = {};
@@ -2730,7 +2730,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 4. Modal de Nota de Cocina (con botones rápidos de color) */
+    /* 4. Kitchen note modal (with quick colored buttons) */
     openNoteModal() {
         if (this.selectedLineIndex < 0 || !this.currentOrder.items[this.selectedLineIndex]) {
             frappe.msgprint("Selecciona primero un platillo en el ticket de la izquierda para agregarle una nota.");
@@ -2784,7 +2784,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 5. Modal de Ajuste Preestablecido (Comer en el local / Para llevar / Entrega) */
+    /* 5. Order preset modal (dine in / take away / delivery) */
     openPresetModal() {
         const rawPresets = (this.bootstrap?.presets && this.bootstrap.presets.length)
             ? this.bootstrap.presets
@@ -2839,7 +2839,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 5b. Modal Definir nombre de la orden (cambio rápido del nombre) */
+    /* 5b. Order name modal (quick rename) */
     openOrderNameModal(opts = {}) {
         const rawCurrentName = String(this.currentOrder.order_name || "").trim();
         // A saved account shows its name; an empty one gets the table or the last digits of its ID (ORD-00210 -> 00210).
@@ -2892,7 +2892,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 5c. Modal Programador de Horario (7 días y bloques de 20 minutos para Para llevar / Entrega) */
+    /* 5c. Schedule modal (7 days, 20-minute slots for take away / delivery) */
     openScheduleModal() {
         const presetCfg = this.currentPresetConfig();
         const intervalMins = Math.max(5, Number(presetCfg.slot_interval_minutes || 20));
@@ -3061,7 +3061,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 6. Modal de Cliente ("Elige un cliente" con búsqueda, dirección, correo y botón Crear) */
+    /* 6. Customer modal (search, address, email and create button) */
     openCustomerModal(opts = {}) {
         const customers = this.bootstrap?.customers || [];
         let searchQuery = "";
@@ -3233,7 +3233,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 6b. Modal Número de invitados con teclado numérico y cálculo L X / Invitado */
+    /* 6b. Guest count modal with numeric keypad and amount per guest */
     openGuestsModal() {
         this.recalculateLocalTotals();
         const total = Number(this.currentOrder.grand_total || 0);
@@ -3305,7 +3305,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 7. Modal de Servicio Sugerido / Propina */
+    /* 7. Suggested service / tip modal */
     openTipModal() {
         const backdrop = this.createModal(
             "Servicio Sugerido o Propina",
@@ -3358,7 +3358,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 8. Modal de Acciones (⋮) */
+    /* 8. Actions modal (⋮) */
     openActionsModal() {
         const guestsCount = Number(this.currentOrder.guests) || 1;
         const backdrop = this.createModal(
@@ -3444,7 +3444,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 9. Pre-cuenta (No Fiscal) para el Cliente */
+    /* 9. Non-fiscal pre-bill for the customer */
     async openPrecuentaModal(orderId = null) {
         if (!orderId) {
             if (!this.currentOrder.items.length) {
@@ -3561,7 +3561,7 @@ class LeafRestaurantPOS {
         );
     }
 
-    /* 10. Pantalla Completa de Pago (estilo Odoo) y Emisión de Factura Fiscal SAR */
+    /* 10. Full-screen payment and SAR fiscal invoice issuing */
     async openPaymentModal() {
         if (!this.canInvoice()) {
             frappe.msgprint("No tienes permiso para cobrar ni emitir facturas SAR. Solicita al cajero o supervisor.");
@@ -4601,7 +4601,7 @@ class LeafRestaurantPOS {
             .then(() => win.print());
     }
 
-    /* Acciones adicionales: Dividir, Transferir, Nota cliente, Cancelar, Menú POS */
+    /* Extra actions: split, transfer, customer note, cancel, POS menu */
     async openSplitOrderModal() {
         if (this.operationBusy) return;
         if (this.currentOrder.status !== "En curso" || !this.currentOrder.items?.length) {
@@ -5808,7 +5808,7 @@ class LeafRestaurantPOS {
             return low.includes("efectivo") || low.includes("cash");
         };
 
-        // Replicate Odoo: only display payment methods used in opening, sales, or cash movements.
+        // Only list payment methods used in the opening, in sales or in cash movements.
         const activeRows = rows.filter(r =>
             isCashRow(r)
             || Math.abs(Number(r.opening_amount || 0)) > 0.005
@@ -5831,42 +5831,42 @@ class LeafRestaurantPOS {
             const closingVal = Number(r.closing_amount ?? expectedVal);
 
             return `
-                <div class="rpos-odoo-method">
-                    <div class="rpos-odoo-method-head">
-                        <span class="rpos-odoo-method-name">${mopEsc}</span>
-                        ${hideExpected ? "" : `<span class="rpos-odoo-method-exp">${this.formatMoney(expectedVal)}</span>`}
+                <div class="rpos-close-method">
+                    <div class="rpos-close-method-head">
+                        <span class="rpos-close-method-name">${mopEsc}</span>
+                        ${hideExpected ? "" : `<span class="rpos-close-method-exp">${this.formatMoney(expectedVal)}</span>`}
                     </div>
-                    <div class="rpos-odoo-tree">
+                    <div class="rpos-close-tree">
                         ${isCash ? `
-                            <div class="rpos-odoo-line">
+                            <div class="rpos-close-line">
                                 <span>Apertura</span>
                                 <span>${this.formatMoney(r.opening_amount || 0)}</span>
                             </div>
-                            <div class="rpos-odoo-line">
+                            <div class="rpos-close-line">
                                 <span>Pagos en Efectivo</span>
                                 <span>${this.formatMoney(r.sales_amount || 0)}</span>
                             </div>
-                            <div class="rpos-odoo-line is-toggle" data-odoo-mv-toggle>
-                                <span><span class="rpos-odoo-caret" data-odoo-caret>&#9656;</span> Entrada y salida de efectivo</span>
+                            <div class="rpos-close-line is-toggle" data-close-mv-toggle>
+                                <span><span class="rpos-close-caret" data-close-caret>&#9656;</span> Entrada y salida de efectivo</span>
                                 <span>${formatSignedMoney(r.cash_movement_net || 0)}</span>
                             </div>
-                            <div class="rpos-odoo-mv-sublist" data-odoo-mv-list hidden>
+                            <div class="rpos-close-mv-sublist" data-close-mv-list hidden>
                                 ${movements.length ? movements.map(mv => `
-                                    <div class="rpos-odoo-mv-subrow">
+                                    <div class="rpos-close-mv-subrow">
                                         <span>${this.escape(mv.type_transaction)}: ${this.escape(mv.note || "Sin motivo")}</span>
                                         <span>${mv.type_transaction === "Ingreso" ? "+" : "-"}${this.formatMoney(mv.amount || 0)}</span>
                                     </div>
-                                `).join("") : `<div class="rpos-odoo-mv-empty">Sin movimientos en este turno</div>`}
+                                `).join("") : `<div class="rpos-close-mv-empty">Sin movimientos en este turno</div>`}
                             </div>
                         ` : ""}
-                        <div class="rpos-odoo-line">
+                        <div class="rpos-close-line">
                             <span>Contado</span>
-                            <span data-odoo-counted="${mopEsc}">${this.formatMoney(closingVal)}</span>
+                            <span data-close-counted="${mopEsc}">${this.formatMoney(closingVal)}</span>
                         </div>
                         ${hideExpected ? "" : `
-                            <div class="rpos-odoo-line is-diff" data-odoo-diff-row="${mopEsc}">
+                            <div class="rpos-close-line is-diff" data-close-diff-row="${mopEsc}">
                                 <span>Diferencia</span>
-                                <span data-odoo-diff="${mopEsc}">${this.formatMoney(closingVal - expectedVal)}</span>
+                                <span data-close-diff="${mopEsc}">${this.formatMoney(closingVal - expectedVal)}</span>
                             </div>
                         `}
                     </div>
@@ -5880,18 +5880,18 @@ class LeafRestaurantPOS {
             const expectedVal = Number(r.expected_amount || 0);
             const closingVal = Number(r.closing_amount ?? expectedVal);
             return `
-                <div class="rpos-odoo-input-col">
-                    <label class="rpos-odoo-input-lbl">${isCash ? "Conteo de efectivo" : mopEsc}</label>
-                    <div class="rpos-odoo-input-row">
-                        <div class="rpos-odoo-input-box">
+                <div class="rpos-close-input-col">
+                    <label class="rpos-close-input-lbl">${isCash ? "Conteo de efectivo" : mopEsc}</label>
+                    <div class="rpos-close-input-row">
+                        <div class="rpos-close-input-box">
                             <input type="number" step="0.01" min="0"
                                 data-close-mop="${mopEsc}"
                                 data-expected="${expectedVal}"
                                 value="${closingVal.toFixed(2)}">
-                            <button type="button" class="rpos-odoo-clear-btn" data-close-clear="${mopEsc}" title="Limpiar monto">&times;</button>
+                            <button type="button" class="rpos-close-clear-btn" data-close-clear="${mopEsc}" title="Limpiar monto">&times;</button>
                         </div>
                         ${isCash ? `
-                            <button type="button" class="rpos-odoo-denom-btn" data-open-arqueo title="Abrir Arqueo por Denominación">
+                            <button type="button" class="rpos-close-denom-btn" data-open-arqueo title="Abrir Arqueo por Denominación">
                                 &#128181;
                             </button>
                         ` : ""}
@@ -5903,34 +5903,34 @@ class LeafRestaurantPOS {
         const orderCount = Number(preview.invoice_count || 0);
         const orderLabel = orderCount === 1 ? "1 orden" : `${orderCount} órdenes`;
         const backdrop = this.createModal(
-            `<div class="rpos-odoo-modal-title">
+            `<div class="rpos-close-modal-title">
                 <span>Cierre de caja registradora</span>
-                <span class="rpos-odoo-orders-summary">${orderLabel}: ${this.formatMoney(preview.total_sales || 0)}</span>
+                <span class="rpos-close-orders-summary">${orderLabel}: ${this.formatMoney(preview.total_sales || 0)}</span>
             </div>`,
             `
-                <div class="rpos-odoo-body" data-odoo-body>
-                    <div class="rpos-odoo-methods">
+                <div class="rpos-close-body" data-close-body>
+                    <div class="rpos-close-methods">
                         ${displayRows.map(renderMethodBlock).join("")}
                     </div>
-                    <hr class="rpos-odoo-divider">
-                    <div class="rpos-odoo-inputs-grid">
+                    <hr class="rpos-close-divider">
+                    <div class="rpos-close-inputs-grid">
                         ${displayRows.map(renderInputField).join("")}
                     </div>
-                    <div class="rpos-odoo-note-wrap">
-                        <label class="rpos-odoo-input-lbl">Nota de cierre</label>
-                        <textarea class="rpos-input rpos-odoo-note" rows="2" data-close-note placeholder="Agregar una nota de cierre..."></textarea>
+                    <div class="rpos-close-note-wrap">
+                        <label class="rpos-close-input-lbl">Nota de cierre</label>
+                        <textarea class="rpos-input rpos-close-note" rows="2" data-close-note placeholder="Agregar una nota de cierre..."></textarea>
                     </div>
-                    <div class="rpos-odoo-warn-overlay" data-odoo-warn hidden>
-                        <div class="rpos-odoo-warn-card">
-                            <div class="rpos-odoo-warn-head">
+                    <div class="rpos-close-warn-overlay" data-close-warn hidden>
+                        <div class="rpos-close-warn-card">
+                            <div class="rpos-close-warn-head">
                                 <h4>Diferencia de pagos</h4>
-                                <button type="button" class="rpos-odoo-warn-x" data-diff-cancel>&times;</button>
+                                <button type="button" class="rpos-close-warn-x" data-diff-cancel>&times;</button>
                             </div>
-                            <p class="rpos-odoo-warn-msg">
+                            <p class="rpos-close-warn-msg">
                                 El dinero contado no coincide con el esperado. ¿Desea registrar esta diferencia en los libros?
                             </p>
-                            <div class="rpos-odoo-warn-summary" data-odoo-warn-summary></div>
-                            <div class="rpos-odoo-warn-actions">
+                            <div class="rpos-close-warn-summary" data-close-warn-summary></div>
+                            <div class="rpos-close-warn-actions">
                                 <button type="button" class="rpos-btn rpos-btn-primary" data-diff-continue>Continuar de todos modos</button>
                                 <button type="button" class="rpos-btn rpos-btn-soft" data-diff-cancel>Descartar</button>
                             </div>
@@ -5939,14 +5939,14 @@ class LeafRestaurantPOS {
                 </div>
             `,
             `
-                <div class="rpos-odoo-footer">
-                    <div class="rpos-odoo-footer-left">
+                <div class="rpos-close-footer">
+                    <div class="rpos-close-footer-left">
                         <button type="button" class="rpos-btn rpos-btn-primary" data-close-confirm>Cerrar caja registradora</button>
                         <button type="button" class="rpos-btn rpos-btn-soft" data-modal-close>Descartar</button>
                     </div>
-                    <div class="rpos-odoo-footer-right">
+                    <div class="rpos-close-footer-right">
                         <button type="button" class="rpos-btn rpos-btn-soft" data-close-movement>Entrada/salida de efectivo</button>
-                        <button type="button" class="rpos-btn rpos-btn-soft rpos-odoo-daily-btn" data-close-daily>
+                        <button type="button" class="rpos-btn rpos-btn-soft rpos-close-daily-btn" data-close-daily>
                             <span>Venta diaria</span>
                             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -5960,9 +5960,9 @@ class LeafRestaurantPOS {
             "760px"
         );
 
-        backdrop.querySelector("[data-odoo-mv-toggle]")?.addEventListener("click", () => {
-            const list = backdrop.querySelector("[data-odoo-mv-list]");
-            const caret = backdrop.querySelector("[data-odoo-caret]");
+        backdrop.querySelector("[data-close-mv-toggle]")?.addEventListener("click", () => {
+            const list = backdrop.querySelector("[data-close-mv-list]");
+            const caret = backdrop.querySelector("[data-close-caret]");
             if (!list) return;
             const willOpen = list.hasAttribute("hidden");
             if (willOpen) {
@@ -5993,11 +5993,11 @@ class LeafRestaurantPOS {
             const expected = Number(inp.dataset.expected || 0);
             const closing = Math.max(0, Number(inp.value || 0));
             const diff = Number((closing - expected).toFixed(2));
-            const countedEl = [...backdrop.querySelectorAll("[data-odoo-counted]")].find(el => el.dataset.odooCounted === mop);
+            const countedEl = [...backdrop.querySelectorAll("[data-close-counted]")].find(el => el.dataset.closeCounted === mop);
             if (countedEl) countedEl.textContent = this.formatMoney(closing);
             if (hideExpected) return;
-            const diffEl = [...backdrop.querySelectorAll("[data-odoo-diff]")].find(el => el.dataset.odooDiff === mop);
-            const diffRow = [...backdrop.querySelectorAll("[data-odoo-diff-row]")].find(el => el.dataset.odooDiffRow === mop);
+            const diffEl = [...backdrop.querySelectorAll("[data-close-diff]")].find(el => el.dataset.closeDiff === mop);
+            const diffRow = [...backdrop.querySelectorAll("[data-close-diff-row]")].find(el => el.dataset.closeDiffRow === mop);
             if (diffEl) diffEl.textContent = this.formatMoney(diff);
             if (diffRow) diffRow.classList.toggle("has-diff", Math.abs(diff) >= 0.01);
         };
@@ -6058,8 +6058,8 @@ class LeafRestaurantPOS {
             this.openShiftDialog();
         };
 
-        const warnOverlay = backdrop.querySelector("[data-odoo-warn]");
-        const warnSummary = backdrop.querySelector("[data-odoo-warn-summary]");
+        const warnOverlay = backdrop.querySelector("[data-close-warn]");
+        const warnSummary = backdrop.querySelector("[data-close-warn-summary]");
         backdrop.querySelectorAll("[data-diff-cancel]").forEach(btn => {
             btn.addEventListener("click", () => warnOverlay?.setAttribute("hidden", ""));
         });
@@ -6082,7 +6082,7 @@ class LeafRestaurantPOS {
                 if (diffs.length && warnOverlay) {
                     if (warnSummary) {
                         warnSummary.innerHTML = diffs.map(d => `
-                            <div class="rpos-odoo-warn-item">
+                            <div class="rpos-close-warn-item">
                                 <span>${this.escape(d.mop)}</span>
                                 <strong>${this.formatMoney(d.diff)}</strong>
                             </div>

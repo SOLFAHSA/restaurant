@@ -33,8 +33,8 @@ jobs:
           node-version: "18"
       - run: pip install ruff==0.8.4
 
-      - name: 3. Revisar estilo de Python (errores y código sin uso)
-        run: ruff check restaurant --select E9,F
+      - name: 3. Revisar estilo de Python (errores, código sin uso y código comentado)
+        run: ruff check restaurant --select E9,F,ERA001
 
       - name: 3. Revisar sintaxis de JavaScript
         run: find restaurant -name "*.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
