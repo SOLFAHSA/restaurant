@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, now_datetime
 
+from restaurant.cash.payment_methods import resolve_cash_mode_of_payment
 from restaurant.cash.shift import close_pos_shift, create_cash_movement, get_shift_cash_movements
 from restaurant.pos_context import _require_pos_user, _resolve_shift_name
 
@@ -48,8 +49,7 @@ def _classify_payment_method(mode_of_payment, mop_type=None, cash_mop=None):
     norm = _normalize_label(mode_of_payment)
     if (cash_mop and mode_of_payment == cash_mop) or mop_type == "Cash":
         return "cash"
-    if any(tok in norm for tok in ("efectivo", "cash")):
-        return "cash"
+    # Card and transfer are only display groups of non-cash modes; cash always comes from the native type.
     if any(tok in norm for tok in ("tarjeta", "card", "credito", "debito", "visa", "mastercard", "pos")):
         return "card"
     if any(tok in norm for tok in ("transfer", "ach", "spei", "deposito", "sinpe")):
@@ -72,25 +72,6 @@ def _get_active_banks():
     if not frappe.db.exists("DocType", "Bank"):
         return []
     return frappe.get_all("Bank", pluck="bank_name", order_by="bank_name asc") or []
-
-
-def _resolve_cash_mode_of_payment(pos_profile, method_names=None):
-    """Determine which Mode of Payment represents physical cash for a POS Profile."""
-    configured = (
-        frappe.db.get_value("POS Profile", pos_profile, "posa_cash_mode_of_payment")
-        if frappe.get_meta("POS Profile").has_field("posa_cash_mode_of_payment")
-        else None
-    )
-    candidates = [cstr(configured).strip(), "Efectivo", "Cash"]
-    available = list(method_names or [])
-    for candidate in candidates:
-        if candidate and candidate in available:
-            return candidate
-    for name in available:
-        lower = name.lower()
-        if "efectivo" in lower or "cash" in lower:
-            return name
-    return cstr(configured).strip() or (available[0] if available else "Efectivo")
 
 
 def _get_default_denominations(currency="HNL"):
@@ -226,7 +207,7 @@ def build_cash_count_snapshot(pos_opening_shift=None):
         mop = row.get("mode_of_payment")
         if mop and mop not in combined_mops:
             combined_mops.append(mop)
-    cash_mop = _resolve_cash_mode_of_payment(opening_doc.pos_profile, combined_mops)
+    cash_mop = resolve_cash_mode_of_payment(opening_doc.pos_profile, combined_mops)
     kind_order = {"cash": 0, "card": 1, "transfer": 2, "other": 3}
     ordered_mops = sorted(
         combined_mops,
