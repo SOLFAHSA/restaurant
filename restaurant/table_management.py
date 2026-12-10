@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from restaurant.utils import parse_list_filters
+from restaurant.utils import parse_list_filters, parse_whole_number
 
 HEX_COLOR_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
 ALLOWED_SHAPES = (
@@ -81,25 +81,6 @@ def _require_authenticated_user():
         )
 
 
-def _parse_int(value, label, minimum=None, maximum=None):
-    if isinstance(value, bool) or value in (None, ""):
-        frappe.throw(_("El campo {0} debe ser un número entero.").format(label))
-    try:
-        if isinstance(value, float) and not value.is_integer():
-            raise ValueError
-        text = str(value).strip()
-        if not text or "." in text:
-            raise ValueError
-        number = int(text)
-    except ValueError:
-        frappe.throw(_("El campo {0} debe ser un número entero.").format(label))
-    if minimum is not None and number < minimum:
-        frappe.throw(_("El campo {0} debe ser mayor o igual a {1}.").format(label, minimum))
-    if maximum is not None and number > maximum:
-        frappe.throw(_("El campo {0} no puede superar {1}.").format(label, maximum))
-    return number
-
-
 def validate_table(doc):
     """Enforce restaurant table business rules during every save path."""
     area_name = (doc.restaurant_area or "").strip()
@@ -134,13 +115,13 @@ def validate_table(doc):
             )
         )
 
-    doc.seats = _parse_int(
+    doc.seats = parse_whole_number(
         doc.seats if doc.seats not in (None, "") else 4,
         _("Asientos"),
         minimum=1,
         maximum=500,
     )
-    doc.display_order = _parse_int(
+    doc.display_order = parse_whole_number(
         0 if doc.display_order in (None, "") else doc.display_order,
         _("Orden de visualización"),
         minimum=0,

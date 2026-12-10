@@ -13,7 +13,7 @@ app_include_css = [
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
     "/assets/restaurant/js/restaurant_theme.js?v=20261203.3",
-    "/assets/restaurant/js/restaurant_floor.js?v=20261209.1",
+    "/assets/restaurant/js/restaurant_floor.js?v=20261210.1",
     "/assets/restaurant/js/restaurant_list_sidebar.js?v=20261209.4",
     "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
 ]
@@ -65,7 +65,6 @@ website_redirects = [
 before_migrate = "restaurant.setup.ensure_restaurant_roles"
 after_migrate = "restaurant.setup.ensure_link_permissions"
 after_install = "restaurant.setup.ensure_link_permissions"
-extend_bootinfo = "restaurant.setup.sync_restaurant_dashboard_block"
 
 # Extend the native Item form without replacing selling or stock controllers.
 doctype_js = {"Item": "public/js/item_restaurant.js"}

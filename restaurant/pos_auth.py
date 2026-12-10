@@ -7,19 +7,15 @@ from frappe import _
 from frappe.utils import cstr, flt, now_datetime
 from frappe.utils.password import check_password, get_decrypted_password
 
+from restaurant.utils import MANAGER_ROLES
+
 MAX_SUPERVISOR_PIN_ATTEMPTS = 5
 SUPERVISOR_PIN_LOCKOUT_SEC = 300
 
 
-INVOICE_ALLOWED_ROLES = {
-    "System Manager",
-    "Restaurant Manager",
-    "Restaurant Cashier",
-    "Restaurant Direct Cashier",
-    "Administrator",
-}
-SUPERVISOR_ROLES = {"System Manager", "Restaurant Manager", "Administrator"}
+SUPERVISOR_ROLES = {*MANAGER_ROLES, "Administrator"}
 CASHIER_ROLES = {"Restaurant Cashier", "Restaurant Direct Cashier"}
+INVOICE_ALLOWED_ROLES = SUPERVISOR_ROLES | CASHIER_ROLES
 
 
 def user_can_invoice(user=None):
@@ -192,6 +188,39 @@ def _supervisor_fail_key(supervisor_user):
     return f"rpos_sup_fail:{frappe.session.user}:{supervisor_user}"
 
 
+def _check_supervisor_lockout(fail_key, action, detail, order_name, reason, supervisor_user=None):
+    """Stop and audit when this cashier exhausted the supervisor PIN attempts; return the attempt count."""
+    attempts = int(frappe.cache().get_value(fail_key, expires=True) or 0)
+    if attempts >= MAX_SUPERVISOR_PIN_ATTEMPTS:
+        log_restaurant_audit(
+            f"Bloqueo por intentos fallidos ({action})",
+            detail,
+            order_name=order_name,
+            supervisor_user=supervisor_user,
+            result="Bloqueado",
+            reason=reason,
+        )
+        frappe.throw(
+            _("Demasiados intentos de PIN incorrecto. Espera 5 minutos antes de volver a intentar."),
+            frappe.PermissionError,
+        )
+    return attempts
+
+
+def _reject_supervisor_pin(fail_key, attempts, action, detail, message, order_name, reason, supervisor_user=None):
+    """Count a failed supervisor PIN, audit it and stop the operation."""
+    frappe.cache().set_value(fail_key, attempts + 1, expires_in_sec=SUPERVISOR_PIN_LOCKOUT_SEC)
+    log_restaurant_audit(
+        f"Intento fallido de {action}",
+        detail,
+        order_name=order_name,
+        supervisor_user=supervisor_user,
+        result="Rechazado",
+        reason=reason,
+    )
+    frappe.throw(message, frappe.PermissionError)
+
+
 def _resolve_supervisor_by_pin(raw_secret):
     """Find the active supervisor User whose linked Employee PIN matches raw_secret."""
     for sup in get_supervisors_for_pos():
@@ -223,31 +252,20 @@ def verify_supervisor_authorization(
 
     if not sup_user:
         fail_key = _supervisor_fail_key("_pin_")
-        attempts = int(frappe.cache().get_value(fail_key, expires=True) or 0)
-        if attempts >= MAX_SUPERVISOR_PIN_ATTEMPTS:
-            log_restaurant_audit(
-                f"Bloqueo por intentos fallidos ({action})",
-                f"Usuario {frappe.session.user} excedió el límite de intentos de PIN de supervisor.",
-                order_name=order_name,
-                result="Bloqueado",
-                reason=clean_reason,
-            )
-            frappe.throw(
-                _("Demasiados intentos de PIN incorrecto. Espera 5 minutos antes de volver a intentar."),
-                frappe.PermissionError,
-            )
+        attempts = _check_supervisor_lockout(
+            fail_key, action,
+            f"Usuario {frappe.session.user} excedió el límite de intentos de PIN de supervisor.",
+            order_name, clean_reason,
+        )
 
         sup_user = _resolve_supervisor_by_pin(raw_secret)
         if not sup_user:
-            frappe.cache().set_value(fail_key, attempts + 1, expires_in_sec=SUPERVISOR_PIN_LOCKOUT_SEC)
-            log_restaurant_audit(
-                f"Intento fallido de {action}",
+            _reject_supervisor_pin(
+                fail_key, attempts, action,
                 f"Usuario: {frappe.session.user} ingresó un PIN de supervisor inválido.",
-                order_name=order_name,
-                result="Rechazado",
-                reason=clean_reason,
+                _("PIN o código de supervisor incorrecto."),
+                order_name, clean_reason,
             )
-            frappe.throw(_("PIN o código de supervisor incorrecto."), frappe.PermissionError)
 
         frappe.cache().delete_value(fail_key)
     else:
@@ -277,20 +295,11 @@ def verify_supervisor_authorization(
             frappe.throw(_("El usuario seleccionado no tiene rol de Supervisor o Gerente."), frappe.PermissionError)
 
         fail_key = _supervisor_fail_key(sup_user)
-        attempts = int(frappe.cache().get_value(fail_key, expires=True) or 0)
-        if attempts >= MAX_SUPERVISOR_PIN_ATTEMPTS:
-            log_restaurant_audit(
-                f"Bloqueo por intentos fallidos ({action})",
-                f"Usuario {frappe.session.user} excedió el límite de intentos para supervisor {sup_user}.",
-                order_name=order_name,
-                supervisor_user=sup_user,
-                result="Bloqueado",
-                reason=clean_reason,
-            )
-            frappe.throw(
-                _("Demasiados intentos de PIN incorrecto. Espera 5 minutos antes de volver a intentar."),
-                frappe.PermissionError,
-            )
+        attempts = _check_supervisor_lockout(
+            fail_key, action,
+            f"Usuario {frappe.session.user} excedió el límite de intentos para supervisor {sup_user}.",
+            order_name, clean_reason, supervisor_user=sup_user,
+        )
 
         authorized = False
         linked_emp = get_linked_employee_for_user(sup_user)
@@ -304,16 +313,12 @@ def verify_supervisor_authorization(
                 authorized = False
 
         if not authorized:
-            frappe.cache().set_value(fail_key, attempts + 1, expires_in_sec=SUPERVISOR_PIN_LOCKOUT_SEC)
-            log_restaurant_audit(
-                f"Intento fallido de {action}",
+            _reject_supervisor_pin(
+                fail_key, attempts, action,
                 f"Usuario: {frappe.session.user}, Supervisor intentado: {sup_user}",
-                order_name=order_name,
-                supervisor_user=sup_user,
-                result="Rechazado",
-                reason=clean_reason,
+                _("PIN o clave de supervisor incorrecta."),
+                order_name, clean_reason, supervisor_user=sup_user,
             )
-            frappe.throw(_("PIN o clave de supervisor incorrecta."), frappe.PermissionError)
 
         frappe.cache().delete_value(fail_key)
 

@@ -6,16 +6,14 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt
 
+from restaurant.pos_auth import SUPERVISOR_ROLES
 from restaurant.pos_settings.config import get_profile_preferences
 from restaurant.utils import validate_image_upload
 
 
-ALLOWED_SETTINGS_ROLES = {"System Manager", "Restaurant Manager", "Administrator"}
-
-
 def _assert_settings_admin():
     user_roles = set(frappe.get_roles(frappe.session.user))
-    if not (user_roles & ALLOWED_SETTINGS_ROLES):
+    if not (user_roles & SUPERVISOR_ROLES):
         frappe.throw(_("No tienes permisos suficientes para modificar la configuración del Restaurante."), frappe.PermissionError)
 
 

@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, now_datetime
 
 from restaurant.cash.shift import close_pos_shift, create_cash_movement, get_shift_cash_movements
-from restaurant.pos_context import _get_active_opening_shift, _require_pos_user
+from restaurant.pos_context import _require_pos_user, _resolve_shift_name
 
 
 DEFAULT_HNL_DENOMINATIONS = (
@@ -175,12 +175,9 @@ def _assert_shift_access(opening_doc):
 
 def build_cash_count_snapshot(pos_opening_shift=None):
     """Build a server-verified snapshot of shift totals, payment methods, and cash movements."""
-    if not pos_opening_shift:
-        active = _get_active_opening_shift(frappe.session.user)
-        pos_opening_shift = active["name"] if active else None
-
-    if not pos_opening_shift or not frappe.db.exists("POS Opening Shift", pos_opening_shift):
-        frappe.throw(_("No se encontró un turno de Punto de Venta activo para realizar el arqueo."))
+    pos_opening_shift = _resolve_shift_name(
+        pos_opening_shift, _("No se encontró un turno de Punto de Venta activo para realizar el arqueo.")
+    )
 
     opening_doc = frappe.get_doc("POS Opening Shift", pos_opening_shift)
     _assert_shift_access(opening_doc)
@@ -501,12 +498,10 @@ def save_and_submit_cash_count(payload):
     if not isinstance(data, dict):
         frappe.throw(_("Los datos del arqueo no tienen un formato válido."))
 
-    pos_opening_shift = cstr(data.get("pos_opening_shift") or "").strip()
-    if not pos_opening_shift:
-        active = _get_active_opening_shift(frappe.session.user)
-        pos_opening_shift = active["name"] if active else ""
-    if not pos_opening_shift or not frappe.db.exists("POS Opening Shift", pos_opening_shift):
-        frappe.throw(_("No se encontró un turno de caja activo para registrar el arqueo."))
+    pos_opening_shift = _resolve_shift_name(
+        cstr(data.get("pos_opening_shift") or "").strip(),
+        _("No se encontró un turno de caja activo para registrar el arqueo."),
+    )
 
     count_type = cstr(data.get("count_type") or "Arqueo de Cierre").strip()
     if count_type not in ("Arqueo Parcial", "Arqueo de Cierre"):

@@ -10,6 +10,7 @@ from restaurant.pos_context import (
     _get_active_user_branch,
     _get_default_pos_profile,
     _require_pos_user,
+    _resolve_shift_name,
 )
 
 
@@ -150,11 +151,10 @@ def create_cash_movement(type_transaction, amount, note="", pos_opening_shift=No
     if not clean_note:
         frappe.throw(_("Ingresa el motivo o descripción del movimiento de efectivo."))
 
-    if not pos_opening_shift:
-        active = _get_active_opening_shift(frappe.session.user)
-        pos_opening_shift = active["name"] if active else None
-    if not pos_opening_shift or not frappe.db.exists("POS Opening Shift", pos_opening_shift):
-        frappe.throw(_("Debes tener un turno de Punto de Venta abierto para registrar entradas o salidas de efectivo."))
+    pos_opening_shift = _resolve_shift_name(
+        pos_opening_shift,
+        _("Debes tener un turno de Punto de Venta abierto para registrar entradas o salidas de efectivo."),
+    )
 
     shift_doc = frappe.get_doc("POS Opening Shift", pos_opening_shift)
     if shift_doc.user != frappe.session.user and not is_supervisor():
@@ -189,11 +189,9 @@ def create_cash_movement(type_transaction, amount, note="", pos_opening_shift=No
 def get_closing_shift_preview(pos_opening_shift=None):
     """Build a POS Awesome closing shift reconciliation preview for the active shift."""
     _require_pos_user()
-    if not pos_opening_shift:
-        active = _get_active_opening_shift(frappe.session.user)
-        pos_opening_shift = active["name"] if active else None
-    if not pos_opening_shift or not frappe.db.exists("POS Opening Shift", pos_opening_shift):
-        frappe.throw(_("No se encontró un turno de Punto de Venta activo para cerrar."))
+    pos_opening_shift = _resolve_shift_name(
+        pos_opening_shift, _("No se encontró un turno de Punto de Venta activo para cerrar.")
+    )
 
     opening_doc = frappe.get_doc("POS Opening Shift", pos_opening_shift)
     cash_movements = get_shift_cash_movements(opening_doc.name)
