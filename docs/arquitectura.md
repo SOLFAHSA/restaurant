@@ -76,7 +76,7 @@ flowchart TB
 | Capa | Qué contiene en el proyecto | Ejemplos |
 | :--- | :--- | :--- |
 | **Presentación** | Páginas y formularios en JavaScript, y los endpoints `@frappe.whitelist` que reciben pedidos | `restaurant/restaurant/page/restaurant_pos/restaurant_pos.js`, `restaurant_kds.js`, `public/js/item_restaurant_list.js`; endpoints `save_pos_order`, `pay_and_invoice_order` |
-| **Negocio** | Reglas y casos de uso del restaurante, más el motor transaccional de ERPNext | `validate_order` (totales e impuesto obligatorio), `pos_auth.py` (PIN de supervisor), `invoice_events.py` (reabrir la orden al anular), `tax_configuration.py`, `order_operations.py`, `cash_count.py`; en ERPNext: `SalesInvoice` (CAI, ISV, GL, inventario) |
+| **Negocio** | Reglas y casos de uso del restaurante, más el motor transaccional de ERPNext | `validate_order` (totales e impuesto obligatorio), `pos_auth.py` (PIN de supervisor), `invoice_events.py` (reabrir la orden al anular), `order_operations.py`, `cash_count.py`; en ERPNext: `SalesInvoice` (CAI, ISV, GL, inventario) |
 | **Datos** | DocTypes (esquema en JSON), ORM de Frappe y MariaDB | `restaurant/restaurant/doctype/*` (Restaurant Order, Restaurant Table, Restaurant Cash Count…); documentos nativos Sales Invoice, GL Entry, Stock Ledger Entry |
 
 **Regla de dependencias:** la pantalla llama a la API; la API llama al caso de uso; el caso de uso usa el ORM. Ninguna regla de negocio se decide solo en JavaScript: el navegador puede mostrar un total estimado, pero el servidor lo recalcula siempre.
@@ -107,11 +107,10 @@ apps/restaurant/
 │   ├── order_operations.py      # Dividir, transferir y fusionar cuentas
 │   ├── cash_count.py            # Arqueo de caja
 │   ├── invoice_events.py        # Ciclo de vida de la factura nativa
-│   ├── tax_configuration.py     # Plantillas fiscales nativas por empresa
 │   ├── dashboard.py             # Datos del tablero (solo lectura)
 │   ├── restaurant/doctype/      # DocTypes propios (capa de datos)
 │   ├── restaurant/page/         # Pantallas: POS, cocina, mesas, comandas y tablero
-│   ├── restaurant/report/       # Reportes (Ventas por Mesero y Modalidad)
+│   ├── restaurant/report/       # Reportes de ventas, caja e inventario
 │   └── tests/                   # Pruebas automáticas (FrappeTestCase y Node)
 └── docs/                        # Arquitectura, decisiones, pruebas y bitácoras
 ```
