@@ -3561,7 +3561,7 @@ class LeafRestaurantPOS {
         );
     }
 
-    /* 10. Pantalla Completa de Pago (estilo Odoo) y Emisión de Factura Fiscal SAR */
+    /* 10. Full-screen payment and SAR fiscal invoice issuing */
     async openPaymentModal() {
         if (!this.canInvoice()) {
             frappe.msgprint("No tienes permiso para cobrar ni emitir facturas SAR. Solicita al cajero o supervisor.");
@@ -5808,7 +5808,7 @@ class LeafRestaurantPOS {
             return low.includes("efectivo") || low.includes("cash");
         };
 
-        // Replicate Odoo: only display payment methods used in opening, sales, or cash movements.
+        // Only list payment methods used in the opening, in sales or in cash movements.
         const activeRows = rows.filter(r =>
             isCashRow(r)
             || Math.abs(Number(r.opening_amount || 0)) > 0.005

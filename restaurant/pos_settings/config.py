@@ -166,7 +166,7 @@ def save_pos_idle_settings(enabled=1, timeout_seconds=120, background_url=None, 
 
 @frappe.whitelist()
 def get_restaurant_pos_config(pos_profile=None):
-    """Retrieve full configuration matching the Odoo-style restaurant POS settings screen."""
+    """Return the full configuration shown on the restaurant POS settings screen."""
     _require_pos_user()
     company = _get_default_company()
     all_profiles = frappe.get_all(
@@ -309,7 +309,7 @@ def get_restaurant_pos_config(pos_profile=None):
 
 @frappe.whitelist(methods=["POST"])
 def save_restaurant_pos_config(pos_profile, config):
-    """Save full configuration matching the Odoo-style restaurant POS settings screen."""
+    """Save the full configuration edited on the restaurant POS settings screen."""
     _require_manager_user()
     if isinstance(config, str):
         config = json.loads(config)

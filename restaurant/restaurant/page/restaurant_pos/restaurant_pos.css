@@ -2991,7 +2991,7 @@
     margin-top: 16px;
 }
 
-/* Odoo-style Cierre de Caja Registradora modal (LEAF styling) */
+/* Cash register closing modal */
 .rpos-close-modal-title {
     display: flex;
     align-items: center;

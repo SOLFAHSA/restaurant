@@ -397,7 +397,7 @@
 	text-transform: none;
 }
 
-/* Operational Mode Table Styling (Odoo style translucent/solid status overlay) */
+/* Operational mode: translucent or solid table status overlay */
 .rtm-app.is-operational .rtm-props-bar,
 .rtm-app.is-operational .rtm-el-controls {
 	display: none;
