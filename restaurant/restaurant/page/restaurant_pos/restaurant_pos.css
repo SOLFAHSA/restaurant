@@ -4050,6 +4050,33 @@
     word-break: break-word;
 }
 
+.rpos-info-rows {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 6px 18px;
+    font-size: 13px;
+}
+
+.rpos-info-rows dt { font-weight: 500; color: #374151; }
+.rpos-info-rows dd { margin: 0; color: #111827; }
+
+.rpos-stock-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: #2F8500;
+}
+
+.rpos-stock-dot.is-empty { background: #dc2626; }
+
 @media (max-width: 600px) {
     .rpos-info-grid { grid-template-columns: 1fr; }
+}
+
+.rpos-action-tile:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }

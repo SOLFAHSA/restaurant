@@ -231,6 +231,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
             "color": item_color,
             "price": flt(base_price, 2),
             "tax_rate": tax_rate_by_item.get(item.name),
+            "is_stock_item": cint(item.is_stock_item),
             "restaurant_recipe_enabled": cint(item.restaurant_recipe_enabled),
             "restaurant_options_enabled": cint(item.restaurant_options_enabled),
             "is_combo": bool(is_combo),

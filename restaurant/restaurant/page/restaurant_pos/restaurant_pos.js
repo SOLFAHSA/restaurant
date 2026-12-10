@@ -3236,6 +3236,7 @@ class LeafRestaurantPOS {
     /* 8. Actions modal (⋮) */
     openActionsModal() {
         const guestsCount = Number(this.currentOrder.guests) || 1;
+        const selectedLine = this.currentOrder.items?.[this.selectedLineIndex];
         const backdrop = this.createModal(
             "Acciones",
             `
@@ -3288,6 +3289,12 @@ class LeafRestaurantPOS {
                         <span>Lista de precios</span>
                     </button>
                     ` : ""}
+                    <button type="button" class="rpos-action-tile" data-act-tile="product-info" ${selectedLine ? "" : "disabled title=\"Selecciona un producto de la cuenta\""}>
+                        <span class="rpos-action-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        </span>
+                        <span>Información</span>
+                    </button>
                 </div>
                 <button type="button" class="rpos-action-cancel-bar" data-act-tile="cancel">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -3313,7 +3320,7 @@ class LeafRestaurantPOS {
                 if (tile === "transfer") return this.openTransferTableModal();
                 if (tile === "customer-note") return this.openCustomerNoteModal();
                 if (tile === "pricelist") return this.openPriceListModal();
-                if (tile === "info") return this.openOrderInfoModal();
+                if (tile === "product-info") return this.openProductInfoModal(selectedLine);
                 if (tile === "cancel") return this.cancelCurrentOrder();
             });
         });
@@ -5004,6 +5011,89 @@ class LeafRestaurantPOS {
             `<button type="button" class="rpos-btn-secondary" data-modal-close>Cerrar</button>`,
             "620px"
         );
+    }
+
+    // Unit price split into net and ISV, mirroring recalculateLocalTotals; the invoice recalculates on the server.
+    unitTaxBreakdown(line) {
+        const rate = Number(line.rate ?? line.base_rate ?? 0);
+        const taxRate = Number(line.tax_rate ?? 0);
+        if (this.taxInclusive === true) {
+            const net = this.roundMoney(rate / (1 + taxRate / 100));
+            return { net, tax: this.roundMoney(rate - net), gross: rate, taxRate };
+        }
+        const tax = this.roundMoney(rate * taxRate / 100);
+        return { net: rate, tax, gross: this.roundMoney(rate + tax), taxRate };
+    }
+
+    async productStockHtml(item) {
+        if (!item?.is_stock_item) {
+            return item?.restaurant_recipe_enabled
+                ? "Sin inventario propio: al facturar se descuentan los componentes de su receta."
+                : "Este producto no lleva control de inventario.";
+        }
+        const warehouse = this.getActivePosProfileObj()?.warehouse;
+        if (!warehouse) return "El perfil del punto de venta no tiene almacén asignado.";
+        try {
+            const res = await frappe.call({
+                method: "erpnext.stock.get_item_details.get_bin_details",
+                args: { item_code: item.item_code, warehouse },
+            });
+            const qty = Number(res.message?.actual_qty || 0);
+            return `<span class="rpos-stock-dot ${qty > 0 ? "" : "is-empty"}" aria-hidden="true"></span>A la mano: <strong>${this.escape(qty.toLocaleString("es-HN"))}</strong> ${this.escape(item.uom || "")}`;
+        } catch (error) {
+            return "No fue posible consultar las existencias.";
+        }
+    }
+
+    async openProductInfoModal(line) {
+        if (!line) {
+            frappe.msgprint("Selecciona un producto de la cuenta para ver su información.");
+            return;
+        }
+        const item = (this.bootstrap?.items || []).find(row => row.item_code === line.item_code) || { item_code: line.item_code, uom: line.uom };
+        const unit = this.unitTaxBreakdown(line);
+        const order = this.currentOrder;
+        const orderTax = Number(order.tax_amount || 0);
+        const orderGross = this.roundMoney(Number(order.grand_total || 0) - Number(order.tip_amount || 0));
+        const canEdit = frappe.model.can_write("Item");
+        const backdrop = this.createModal(
+            `${this.escape(line.item_name || line.item_code)} | ${this.formatMoney(unit.gross)}`,
+            `
+                <section class="rpos-info-card">
+                    <header class="rpos-info-card-head"><span class="rpos-info-card-title">Inventario</span></header>
+                    <div data-product-stock>Consultando existencias…</div>
+                </section>
+                <div class="rpos-info-grid" style="margin-top:12px;">
+                    <section class="rpos-info-card" style="margin:0;">
+                        <header class="rpos-info-card-head"><span class="rpos-info-card-title">Finanzas</span></header>
+                        <dl class="rpos-info-rows">
+                            <dt>Precio sin impuestos:</dt><dd>${this.formatMoney(unit.net)}</dd>
+                            <dt>Impuesto ${this.escape(unit.taxRate ? `${unit.taxRate}%` : "exento")}:</dt><dd>${this.formatMoney(unit.tax)}</dd>
+                            <dt>Precio con impuestos:</dt><dd>${this.formatMoney(unit.gross)}</dd>
+                        </dl>
+                    </section>
+                    <section class="rpos-info-card" style="margin:0;">
+                        <header class="rpos-info-card-head"><span class="rpos-info-card-title">Orden</span></header>
+                        <dl class="rpos-info-rows">
+                            <dt>Precio total sin impuestos:</dt><dd>${this.formatMoney(this.roundMoney(orderGross - orderTax))}</dd>
+                            <dt>Total de impuestos:</dt><dd>${this.formatMoney(orderTax)}</dd>
+                            <dt>Precio total con impuestos:</dt><dd>${this.formatMoney(orderGross)}</dd>
+                        </dl>
+                    </section>
+                </div>
+            `,
+            `
+                <button type="button" class="rpos-btn-primary" data-modal-close>Cerrar</button>
+                ${canEdit ? `<button type="button" class="rpos-btn-secondary" data-product-edit>Editar</button>` : ""}
+            `,
+            "760px"
+        );
+        backdrop.querySelector("[data-product-edit]")?.addEventListener("click", () => {
+            window.open(frappe.utils.get_form_link("Item", item.item_code), "_blank", "noopener");
+        });
+        const stockBox = backdrop.querySelector("[data-product-stock]");
+        const stockHtml = await this.productStockHtml(item);
+        if (stockBox?.isConnected) stockBox.innerHTML = stockHtml;
     }
 
     async cancelCurrentOrder() {
