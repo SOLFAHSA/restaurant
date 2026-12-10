@@ -1,11 +1,12 @@
 # Pruebas de extremo a extremo (Playwright)
 
-Dos pruebas con un navegador real, como las define `docs/pruebas.md`:
+Pruebas con un navegador real, como las define `docs/pruebas.md`:
 
 | Prueba | Criterio |
 | :--- | :--- |
 | `tests/flujo-central.spec.js` | Dado un cajero, cuando abre su turno si hace falta y cobra una cuenta en efectivo, entonces ve la factura SAR emitida |
 | `tests/permiso-mesero.spec.js` | Dado un mesero, cuando agrega un producto a una cuenta, entonces no ve la opción de cobrar |
+| `tests/configuracion.spec.js` | Parte A-1: el administrador crea un área, dos mesas, coloca una en el mapa, un tipo de orden, una comanda, una pantalla de cocina con tres etapas y una denominación; el mesero no puede configurar. Cada paso revisa el dato real en el servidor y al final borra lo que creó (prefijo «E2E») |
 
 Corren contra el sitio de **desarrollo o de prueba** con datos semilla, **nunca contra producción**. La prueba del cajero emite una factura real en ese sitio.
 
@@ -26,7 +27,10 @@ Las contraseñas se pasan al ejecutar; nunca se guardan en el código.
 ```bash
 E2E_CASHIER_USER=cajero.prueba@leaf.local E2E_CASHIER_PASSWORD='...' \
 E2E_WAITER_USER=mesero.prueba@leaf.local E2E_WAITER_PASSWORD='...' \
+E2E_ADMIN_USER=supervisor.prueba@leaf.local E2E_ADMIN_PASSWORD='...' \
 npx playwright test
 ```
 
-Variables opcionales: `E2E_BASE_URL` (por defecto `http://localhost:8000`) y `E2E_ITEM` (producto sin opciones; por defecto `BALEADA`). Si el cajero no tiene turno abierto, la prueba lo abre como lo haría él, con el efectivo inicial de `E2E_OPENING_CASH` (0 por defecto). El informe queda en `playwright-report/`.
+Para correr un solo archivo: `npx playwright test configuracion`.
+
+Variables opcionales: `E2E_BRANCH` (sucursal de la configuración; por defecto `DEMO-REST Sucursal Centro`), `E2E_ITEM_GROUP` (categoría de la comanda; por defecto `BISTRO`), `E2E_BASE_URL` (por defecto `http://localhost:8000`) y `E2E_ITEM` (producto sin opciones; por defecto `BALEADA`). Si el cajero no tiene turno abierto, la prueba lo abre como lo haría él, con el efectivo inicial de `E2E_OPENING_CASH` (0 por defecto). El informe queda en `playwright-report/`.
