@@ -109,3 +109,25 @@ class TestComboStock(FrappeTestCase):
 
         invoice.cancel()
         self.assertEqual(self.sale.stock_qty(self.drink), 10)
+
+    def test_renamed_extra_still_moves_stock_and_keeps_its_price_on_open_orders(self):
+        self.make_group("Extras", [("Pepperoni", self.drink, 1)], effect="Agregar componente")
+        group = frappe.get_doc("Restaurant Option Group", {"main_item": self.combo, "group_name": "Extras"})
+        option = group.options[0]
+        option.additional_amount = 3
+        group.save(ignore_permissions=True)
+        self.sale.receive_stock(self.drink, 4)
+        order = self.sale.make_order({
+            "item_code": self.combo, "qty": 1,
+            "selected_options": [{"option_id": option.name, "group_name": "Extras", "option_label": "Pepperoni"}],
+        })
+
+        option.option_label = "Peperoni"
+        group.save(ignore_permissions=True)
+
+        invoice = self.sale.pay(order)
+        self.assertEqual(self.sale.invoice_ledger(invoice), [
+            {"item_code": self.drink, "warehouse": self.sale.warehouse, "actual_qty": -1},
+        ])
+        self.assertEqual(flt(frappe.db.get_value("Restaurant Order Item", {"parent": order["name"]}, "options_rate")), 3)
+        self.assertEqual(flt(invoice.grand_total, 2), flt(order["grand_total"], 2))

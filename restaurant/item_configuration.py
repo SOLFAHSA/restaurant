@@ -134,7 +134,13 @@ def save_option_group(item_code, group, item_modified):
     options = _parse_list(group.get("options"), MAX_GROUP_OPTIONS, _("opciones"))
     if any(not isinstance(row, dict) for row in options):
         frappe.throw(_("Las opciones del grupo no son válidas."))
-    document.set("options", [{field: row[field] for field in OPTION_FIELDS if field in row} for row in options])
+    # An option keeps its id when edited, so open orders that chose it still find it after a rename.
+    current_ids = {row.name for row in document.get("options") or []}
+    document.set("options", [
+        {**({"name": row["name"]} if row.get("name") in current_ids else {}),
+         **{field: row[field] for field in OPTION_FIELDS if field in row}}
+        for row in options
+    ])
     document.save()
     return get_configuration(item.name)
 

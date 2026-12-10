@@ -2723,7 +2723,7 @@ class LeafRestaurantPOS {
             }
             const flat = [];
             groups.forEach(g => {
-                (selectionsByGroup[g.name] || []).forEach(o => flat.push(o));
+                (selectionsByGroup[g.name] || []).forEach(o => flat.push({ ...o, group_name: g.group_name }));
             });
             backdrop.remove();
             this.addItemToCurrentOrder(item, flat);

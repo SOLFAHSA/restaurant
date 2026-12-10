@@ -210,7 +210,7 @@ class RestaurantItemEditor {
     editGroup(group = {}) {
         if (!this.ready()) return;
         const rows = (group.options || []).map(row => ({
-            option_label: row.option_label, effect: row.effect, item_code: row.item_code,
+            name: row.name, option_label: row.option_label, effect: row.effect, item_code: row.item_code,
             replaces_item: row.replaces_item, qty: row.qty, uom: row.uom,
             additional_amount: row.additional_amount, is_default: row.is_default,
         }));

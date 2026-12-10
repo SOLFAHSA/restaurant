@@ -1,7 +1,9 @@
-"""Stock items of chosen dish options billed at zero on the native Sales Invoice.
+"""Chosen dish options: their price and the stock items they take from the warehouse.
 
-Combo choices and extras are charged on the dish line; their own stock items go on rate-0 lines so
-ERPNext moves them out of the warehouse and brings them back when the invoice is cancelled.
+The order only says which option the customer chose (its id, group and label). Price, item, quantity
+and unit always come from the configured Restaurant Dish Option, never from the browser. Combo choices
+and extras are charged on the dish line; their own stock items go on rate-0 invoice lines so ERPNext
+moves them out of the warehouse and brings them back when the invoice is cancelled.
 """
 
 import json
@@ -17,17 +19,37 @@ COMPONENT_DESCRIPTIONS = {
 }
 
 
-def get_option_components(rows):
-    """Return, for each order row, the stock items its chosen combo options and extras take from the warehouse.
+def resolve_chosen_options(rows):
+    """Return, for each order row, its chosen options as configured, or None when the dish has no options.
 
-    The order only says which option the customer chose (group and label). The item, quantity and
-    unit always come from the configured Restaurant Dish Option, never from the browser.
+    An option is found by its id, so renaming it keeps open orders working; orders saved before ids
+    existed are found by group and label.
     """
-    options = _load_stock_options({row.item_code for row in rows})
-    if not options:
-        return [[] for _row in rows]
+    by_id, by_label, dishes_with_options = _load_options({row.item_code for row in rows})
+    resolved = []
+    for row in rows:
+        if row.item_code not in dishes_with_options:
+            resolved.append(None)
+            continue
+        options = []
+        for chosen in _chosen_options(row):
+            option = by_id.get(chosen["id"])
+            if not option or option.main_item != row.item_code:
+                option = _match_option(by_label.get((row.item_code, chosen["label"]), []), chosen["group"])
+            if option:
+                options.append(option)
+        resolved.append(options)
+    return resolved
 
-    component_items = {option.item_code for candidates in options.values() for option in candidates}
+
+def get_option_components(rows):
+    """Return, for each order row, the stock items its chosen combo options and extras take from the warehouse."""
+    chosen_by_row = resolve_chosen_options(rows)
+    component_items = {
+        option.item_code
+        for options in chosen_by_row if options
+        for option in options if option.effect in COMPONENT_DESCRIPTIONS and option.item_code
+    }
     stock_items = {
         item.name: item
         for item in frappe.get_all(
@@ -35,15 +57,14 @@ def get_option_components(rows):
             filters={"name": ["in", list(component_items)], "is_stock_item": 1},
             fields=["name", "item_name", "stock_uom"],
         )
-    }
+    } if component_items else {}
 
     components = []
-    for row in rows:
+    for row, options in zip(rows, chosen_by_row):
         row_components = []
-        for chosen in _chosen_options(row):
-            option = _match_option(options.get((row.item_code, chosen["label"]), []), chosen["group"])
-            if not option or option.item_code not in stock_items:
-                continue  # Non-stock items (dishes, services) do not move inventory.
+        for option in options or []:
+            if option.effect not in COMPONENT_DESCRIPTIONS or option.item_code not in stock_items:
+                continue  # Notes and non-stock items (dishes, services) do not move inventory.
             item = stock_items[option.item_code]
             uom = option.uom or item.stock_uom
             _check_uom_conversion(item, uom)
@@ -58,10 +79,10 @@ def get_option_components(rows):
     return components
 
 
-def _load_stock_options(main_items):
-    """Map (dish, option label) to its configured combo and extra options, tagged with the group name."""
+def _load_options(main_items):
+    """Index the options of the dishes' active groups by id and by (dish, label), tagged with group and dish."""
     if not main_items:
-        return {}
+        return {}, {}, set()
     groups = {
         group.name: group
         for group in frappe.get_all(
@@ -71,19 +92,19 @@ def _load_stock_options(main_items):
         )
     }
     if not groups:
-        return {}
-    options = {}
+        return {}, {}, set()
+    by_id, by_label = {}, {}
     for option in frappe.get_all(
         "Restaurant Dish Option",
-        filters={"parenttype": "Restaurant Option Group", "parent": ["in", list(groups)], "effect": ["in", list(COMPONENT_DESCRIPTIONS)]},
-        fields=["parent", "option_label", "effect", "item_code", "qty", "uom"],
+        filters={"parenttype": "Restaurant Option Group", "parent": ["in", list(groups)]},
+        fields=["name", "parent", "option_label", "effect", "item_code", "qty", "uom", "additional_amount"],
     ):
-        if not option.item_code:
-            continue
         group = groups[option.parent]
+        option.main_item = group.main_item
         option.group_name = cstr(group.group_name).strip()
-        options.setdefault((group.main_item, cstr(option.option_label).strip()), []).append(option)
-    return options
+        by_id[option.name] = option
+        by_label.setdefault((group.main_item, cstr(option.option_label).strip()), []).append(option)
+    return by_id, by_label, {group.main_item for group in groups.values()}
 
 
 def _chosen_options(row):
@@ -92,9 +113,13 @@ def _chosen_options(row):
     except ValueError:
         return []
     return [
-        {"label": cstr(option.get("option_label")).strip(), "group": cstr(option.get("group_name")).strip()}
+        {
+            "id": cstr(option.get("option_id")).strip(),
+            "label": cstr(option.get("option_label")).strip(),
+            "group": cstr(option.get("group_name")).strip(),
+        }
         for option in (chosen if isinstance(chosen, list) else [])
-        if isinstance(option, dict) and cstr(option.get("option_label")).strip()
+        if isinstance(option, dict) and (cstr(option.get("option_id")).strip() or cstr(option.get("option_label")).strip())
     ]
 
 

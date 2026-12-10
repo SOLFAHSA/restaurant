@@ -124,6 +124,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 "Restaurant Dish Option",
                 filters={"parent": ["in", group_names], "parenttype": "Restaurant Option Group"},
                 fields=[
+                    "name",
                     "parent",
                     "option_label",
                     "effect",
@@ -149,6 +150,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 "currency": grp.currency or "HNL",
                 "options": [
                     {
+                        "option_id": o.name,
                         "option_label": o.option_label,
                         "effect": o.effect,
                         "item_code": o.item_code or "",

@@ -295,6 +295,25 @@ class TestItemConfiguration(FrappeTestCase):
         stored = frappe.get_doc("Restaurant Option Group", {"main_item": item.name})
         self.assertEqual([(row.item_code, row.qty) for row in stored.options], [(drink.name, 1), (tray.name, 1)])
 
+    def test_edited_option_keeps_its_id_and_foreign_ids_are_ignored(self):
+        item = self.make_item(restaurant_options_enabled=1)
+        other = self.make_item(restaurant_options_enabled=1)
+        save_option_group(item.name, self.option_group(), self.item_modified(item))
+        save_option_group(other.name, self.option_group(), self.item_modified(other))
+        stored = frappe.get_doc("Restaurant Option Group", {"main_item": item.name})
+        foreign = frappe.get_doc("Restaurant Option Group", {"main_item": other.name}).options[0].name
+        first, second = stored.options
+        options = [
+            {"name": first.name, "option_label": "Clásicas renombradas", "effect": "Solo indicación", "additional_amount": 0, "is_default": 1},
+            {"name": foreign, "option_label": "Nueva", "effect": "Solo indicación", "additional_amount": 0},
+        ]
+        save_option_group(item.name, {**self.option_group(options=options), "name": stored.name, "modified": str(stored.modified)}, self.item_modified(item))
+        stored.reload()
+        self.assertEqual(stored.options[0].name, first.name)
+        self.assertEqual(stored.options[0].option_label, "Clásicas renombradas")
+        self.assertNotIn(stored.options[1].name, (foreign, second.name))
+        self.assertEqual(frappe.db.get_value("Restaurant Dish Option", foreign, "parent"), frappe.db.get_value("Restaurant Option Group", {"main_item": other.name}, "name"))
+
     def test_option_selection_bounds_and_default_limits_are_enforced(self):
         item = self.make_item(restaurant_options_enabled=1)
         cases = [
