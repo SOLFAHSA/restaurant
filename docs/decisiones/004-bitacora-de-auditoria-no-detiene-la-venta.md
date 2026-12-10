@@ -1,6 +1,6 @@
 # 004 · Una falla al escribir la bitácora no detiene la operación (10/12/2026)
 
-**Estado:** Aceptada, con propuesta pendiente · **Issue:** #116
+**Estado:** Reemplazada en parte por la [decisión 005](005-autorizacion-de-supervisor-exige-su-registro.md) para las autorizaciones de supervisor y los intentos rechazados · **Issue:** #116
 
 ## Contexto
 
@@ -25,6 +25,6 @@ Se mantiene el comportamiento actual. La bitácora es de **mejor esfuerzo**: una
 
 - La venta nunca se bloquea por la bitácora.
 - **Costo:** puede existir una operación autorizada sin su registro en `Restaurant Audit Log`. Se detecta revisando el Error Log con el título «Restaurant Audit Log DocType».
-- **Propuesta (PROPOSED):** que solo las autorizaciones de supervisor (descuentos, anulaciones, reaperturas) se detengan si su registro falla, porque ahí la bitácora es la única evidencia de quién autorizó. Requiere mi revisión antes de implementarla.
+- **Propuesta aplicada el 10/12/2026:** las autorizaciones de supervisor ahora se detienen si su registro falla. Ver la decisión 005.
 
 **Evidencia:** `restaurant/pos_auth.py` (`log_restaurant_audit`); seguridad en `docs/seguridad.md`.
