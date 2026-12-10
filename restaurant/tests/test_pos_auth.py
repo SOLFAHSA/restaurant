@@ -5,7 +5,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils.password import set_encrypted_password
 
 from restaurant import pos, pos_auth
-from restaurant.setup import ensure_employee_pos_fields, ensure_restaurant_roles
+from restaurant.setup import ensure_restaurant_roles
 from restaurant.tests.fixtures import ensure_restaurant_test_baseline
 
 
@@ -15,7 +15,6 @@ class TestRestaurantPOSAuth(FrappeTestCase):
         ensure_restaurant_test_baseline()
         frappe.set_user("Administrator")
         ensure_restaurant_roles()
-        ensure_employee_pos_fields()
 
     def tearDown(self):
         frappe.set_user("Administrator")
