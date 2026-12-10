@@ -896,6 +896,12 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         frappe.set_user(audu["user"])
         with self.assertRaises(frappe.PermissionError):
             pos.unlock_waiter_order(ord_doc.name, "9999")
+        # Rejections are queued outside the request transaction (decision 005); write the queue as
+        # Frappe's scheduled job does, which runs as Administrator.
+        from frappe.deferred_insert import save_to_db
+
+        frappe.set_user("Administrator")
+        save_to_db()
         log_row = frappe.db.get_value(
             "Restaurant Audit Log",
             {"restaurant_order": ord_doc.name, "action": "PIN de mesero incorrecto"},
