@@ -4324,6 +4324,15 @@ class LeafRestaurantPOS {
             if (!saved) return;
 
             const hasPending = (this.currentOrder.items || []).some(row => (row.kds_status || "Pendiente") === "Pendiente");
+            if (!hasPending && this.requiresSupervisorAuth()) {
+                // Nothing pending means a reprint, which the server only accepts with supervisor approval.
+                const auth = await this.requestSupervisorAuthModal(
+                    "Reimprimir comandas",
+                    "restaurant.pos.authorize_reprint_command",
+                    { order_name: this.currentOrder.name }
+                );
+                if (!auth) return;
+            }
             const res = await frappe.call({
                 method: "restaurant.pos.send_order_to_kitchen",
                 args: {

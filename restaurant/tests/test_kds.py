@@ -400,6 +400,24 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertEqual(frappe.db.get_value("Restaurant Order", order.name, "kds_status"), "Entregado")
         self.assertEqual(self.order_state(order)["stage_index"], 2)
 
+    def test_reprint_without_supervisor_needs_one_server_approval_per_reprint(self):
+        from restaurant.orders import service
+
+        order = self.make_order()
+        with patch.object(service, "is_supervisor", return_value=False):
+            # Given a cashier without supervisor role and no approval, the server refuses the reprint.
+            with self.assertRaises(frappe.PermissionError):
+                send_order_to_kitchen(order.name, include_sent=1)
+            # When a supervisor approves with PIN, exactly one reprint is accepted.
+            with patch.object(service, "verify_supervisor_authorization", return_value={"authorized": True}):
+                service.authorize_reprint_command(order.name, "supervisor@example.com", "1234")
+            self.assertTrue(send_order_to_kitchen(order.name, include_sent=1)["reprint"])
+            with self.assertRaises(frappe.PermissionError):
+                send_order_to_kitchen(order.name, include_sent=1)
+            # A normal send of pending lines never asks for a supervisor.
+            pending = self.make_order(sent=False)
+            self.assertFalse(send_order_to_kitchen(pending.name)["reprint"])
+
     def test_legacy_order_with_new_sent_batch_does_not_reprepare_old_delivered_lines(self):
         order = self.make_order()
         frappe.db.set_value("Restaurant Order Item", order.items[0].name, "kds_status", "Entregado")
