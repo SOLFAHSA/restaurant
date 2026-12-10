@@ -12,13 +12,21 @@ def ensure_restaurant_roles():
             }).insert()
 
 
+# Link targets each role may pick in a field without opening the record.
+# Supervisors also pick POS Profiles for kitchen displays and the Currency of cash denominations.
+LINK_SELECT_DOCTYPES = {
+    "Restaurant Manager": ("Branch", "Employee", "Item Group", "POS Profile", "Currency"),
+    "Restaurant User": ("Branch", "Employee", "Item Group"),
+}
+
+
 def ensure_link_permissions():
     """Install this app's select-only policy, preserving other roles' rules."""
     from frappe.permissions import add_permission, rights
 
     ensure_restaurant_roles()
-    for role_name in ("Restaurant Manager", "Restaurant User"):
-        for doctype in ("Branch", "Employee", "Item Group"):
+    for role_name, doctypes in LINK_SELECT_DOCTYPES.items():
+        for doctype in doctypes:
             filters = {
                 "parent": doctype, "role": role_name, "permlevel": 0, "if_owner": 0,
             }
