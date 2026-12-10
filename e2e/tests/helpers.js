@@ -20,12 +20,27 @@ async function openPos(page) {
     await page.goto("/app/restaurant-pos");
     await expect(page.locator(".rpos-nav-tab", { hasText: "Caja" })).toBeVisible();
     await expect(page.locator(".rpos-prod-card").first()).toBeVisible();
-    // A dialog at start (for example "Apertura de POS") means the seed data is incomplete.
+    await openShiftIfAsked(page);
+    // Any other dialog at start means the seed data is incomplete.
     const dialog = page.locator(".rpos-modal-backdrop");
     if (await dialog.isVisible()) {
         const text = (await dialog.innerText()).replace(/\s+/g, " ").slice(0, 80);
-        throw new Error(`El POS abrió una ventana antes de empezar ("${text}"). Si es la apertura de caja, abre el turno de este usuario.`);
+        throw new Error(`El POS abrió una ventana antes de empezar ("${text}").`);
     }
+}
+
+// Like a cashier starting the day: without an open shift the POS asks for one, so open it with the
+// starting cash (E2E_OPENING_CASH, 0 by default) in the first payment method.
+async function openShiftIfAsked(page) {
+    const submit = page.locator("[data-shift-open]");
+    try {
+        await submit.waitFor({ state: "visible", timeout: 3000 });
+    } catch {
+        return; // The user already has an open shift.
+    }
+    await page.locator("[data-open-mop]").first().fill(process.env.E2E_OPENING_CASH || "0");
+    await submit.click();
+    await expect(submit, "Apertura del turno de caja").toBeHidden();
 }
 
 async function addProduct(page, itemName) {
