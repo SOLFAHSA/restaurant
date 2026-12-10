@@ -14,6 +14,15 @@ from restaurant.pos_context import (
 )
 
 
+def get_profile_preferences(pos_profile):
+    """POS preferences saved for one profile (rpos_cfg_<profile>); {} when missing or unreadable."""
+    try:
+        preferences = frappe.parse_json(frappe.db.get_default(f"rpos_cfg_{pos_profile}") or "{}")
+    except ValueError:
+        return {}
+    return dict(preferences) if isinstance(preferences, dict) else {}
+
+
 def _get_effective_rpos_config(pos_profile=None):
     """Merge Restaurant Settings single doc with per-profile defaults."""
     cfg = {
@@ -82,15 +91,9 @@ def _get_effective_rpos_config(pos_profile=None):
             pass
 
     if pos_profile:
-        raw_pref = frappe.db.get_default(f"rpos_cfg_{pos_profile}")
-        if raw_pref:
-            try:
-                pref = json.loads(raw_pref) if isinstance(raw_pref, str) else dict(raw_pref)
-                for k, v in pref.items():
-                    if k != "enabled_payments" and v is not None:
-                        cfg[k] = v
-            except Exception:
-                pass
+        for k, v in get_profile_preferences(pos_profile).items():
+            if k != "enabled_payments" and v is not None:
+                cfg[k] = v
         if frappe.db.exists("POS Profile", pos_profile):
             prof_doc = frappe.get_doc("POS Profile", pos_profile)
             cfg["show_product_images"] = 0 if cint(prof_doc.hide_images) else cint(cfg.get("show_product_images", 1))
@@ -259,14 +262,7 @@ def get_restaurant_pos_config(pos_profile=None):
     for p in presets:
         p["disabled"] = 0 if cint(p.get("enabled", 1)) else 1
 
-    pref_key = f"rpos_cfg_{pos_profile}"
-    raw_pref = frappe.db.get_default(pref_key)
-    pref = {}
-    if raw_pref:
-        try:
-            pref = json.loads(raw_pref) if isinstance(raw_pref, str) else raw_pref
-        except Exception:
-            pref = {}
+    pref = get_profile_preferences(pos_profile)
 
     idle_settings = get_pos_idle_settings()
 
@@ -311,8 +307,7 @@ def get_restaurant_pos_config(pos_profile=None):
 def save_restaurant_pos_config(pos_profile, config):
     """Save the full configuration edited on the restaurant POS settings screen."""
     _require_manager_user()
-    if isinstance(config, str):
-        config = json.loads(config)
+    config = frappe.parse_json(config)
 
     if not pos_profile or not frappe.db.exists("POS Profile", pos_profile):
         frappe.throw(_("El Perfil de Punto de Venta especificado no existe."))
