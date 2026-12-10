@@ -181,7 +181,7 @@ class TestPosStartup(FrappeTestCase):
         stage_names = {row["stage_name"] for row in frappe.get_all("Restaurant Preparation Stage", fields=["stage_name"])}
         self.assertEqual({row["stage_name"] for row in payload["stages_catalog"]}, stage_names)
 
-    def test_closing_shift_preview_separates_cash_movements_and_odoo_ui_tokens(self):
+    def test_closing_shift_preview_separates_cash_movements_and_closing_ui_tokens(self):
         from types import SimpleNamespace
         from restaurant.pos import get_closing_shift_preview
 
@@ -192,11 +192,11 @@ class TestPosStartup(FrappeTestCase):
             "Continuar de todos modos",
             "Entrada/salida de efectivo",
             "Venta diaria",
-            "rpos-odoo-methods",
+            "rpos-close-methods",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, page["script"])
-        self.assertIn(".rpos-odoo-warn-overlay", page["style"])
+        self.assertIn(".rpos-close-warn-overlay", page["style"])
 
         fake_opening = SimpleNamespace(
             name="POSA-OS-TEST-99",
