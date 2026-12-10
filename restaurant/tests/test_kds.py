@@ -453,10 +453,10 @@ class TestPreparationDisplay(FrappeTestCase):
                 mock_invoice_lifecycle(fake_invoice)
                 real_get_doc = frappe.get_doc
 
-                def get_doc(*args, **kwargs):
+                def get_doc(*args, _invoice=fake_invoice, _real_get_doc=real_get_doc, **kwargs):
                     if args and isinstance(args[0], dict) and args[0].get("doctype") == "Sales Invoice":
-                        return fake_invoice
-                    return real_get_doc(*args, **kwargs)
+                        return _invoice
+                    return _real_get_doc(*args, **kwargs)
 
                 fiscal_info = {
                     "cai": "PRUEBA-KDS", "due_date_cai": "2030-01-01",
