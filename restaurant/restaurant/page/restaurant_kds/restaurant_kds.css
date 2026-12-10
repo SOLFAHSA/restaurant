@@ -627,7 +627,7 @@
     gap: 12px;
 }
 
-/* Ticket Card (Viñeta) */
+/* Ticket card */
 .rkds-card {
     zoom: var(--rkds-card-zoom, 1);
     width: 262px;

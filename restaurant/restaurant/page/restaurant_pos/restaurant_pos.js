@@ -2348,7 +2348,7 @@ class LeafRestaurantPOS {
         return backdrop;
     }
 
-    /* 1. Apertura de Punto de Venta (diseño POS Awesome OpeningDialog) */
+    /* 1. POS opening dialog (same layout as the POS Awesome OpeningDialog) */
     openShiftDialog() {
         if (!this.canInvoice()) {
             frappe.show_alert({
@@ -2622,7 +2622,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 3. Modal de Opciones / Extras / Combo de Platillos */
+    /* 3. Dish options, extras and combo modal */
     openDishOptionsModal(item) {
         const groups = item.option_groups || [];
         const selectionsByGroup = {};
@@ -2730,7 +2730,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 4. Modal de Nota de Cocina (con botones rápidos de color) */
+    /* 4. Kitchen note modal (with quick colored buttons) */
     openNoteModal() {
         if (this.selectedLineIndex < 0 || !this.currentOrder.items[this.selectedLineIndex]) {
             frappe.msgprint("Selecciona primero un platillo en el ticket de la izquierda para agregarle una nota.");
@@ -2784,7 +2784,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 5. Modal de Ajuste Preestablecido (Comer en el local / Para llevar / Entrega) */
+    /* 5. Order preset modal (dine in / take away / delivery) */
     openPresetModal() {
         const rawPresets = (this.bootstrap?.presets && this.bootstrap.presets.length)
             ? this.bootstrap.presets
@@ -2839,7 +2839,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 5b. Modal Definir nombre de la orden (cambio rápido del nombre) */
+    /* 5b. Order name modal (quick rename) */
     openOrderNameModal(opts = {}) {
         const rawCurrentName = String(this.currentOrder.order_name || "").trim();
         // A saved account shows its name; an empty one gets the table or the last digits of its ID (ORD-00210 -> 00210).
@@ -2892,7 +2892,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 5c. Modal Programador de Horario (7 días y bloques de 20 minutos para Para llevar / Entrega) */
+    /* 5c. Schedule modal (7 days, 20-minute slots for take away / delivery) */
     openScheduleModal() {
         const presetCfg = this.currentPresetConfig();
         const intervalMins = Math.max(5, Number(presetCfg.slot_interval_minutes || 20));
@@ -3061,7 +3061,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 6. Modal de Cliente ("Elige un cliente" con búsqueda, dirección, correo y botón Crear) */
+    /* 6. Customer modal (search, address, email and create button) */
     openCustomerModal(opts = {}) {
         const customers = this.bootstrap?.customers || [];
         let searchQuery = "";
@@ -3233,7 +3233,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 6b. Modal Número de invitados con teclado numérico y cálculo L X / Invitado */
+    /* 6b. Guest count modal with numeric keypad and amount per guest */
     openGuestsModal() {
         this.recalculateLocalTotals();
         const total = Number(this.currentOrder.grand_total || 0);
@@ -3305,7 +3305,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 7. Modal de Servicio Sugerido / Propina */
+    /* 7. Suggested service / tip modal */
     openTipModal() {
         const backdrop = this.createModal(
             "Servicio Sugerido o Propina",
@@ -3358,7 +3358,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 8. Modal de Acciones (⋮) */
+    /* 8. Actions modal (⋮) */
     openActionsModal() {
         const guestsCount = Number(this.currentOrder.guests) || 1;
         const backdrop = this.createModal(
@@ -3444,7 +3444,7 @@ class LeafRestaurantPOS {
         });
     }
 
-    /* 9. Pre-cuenta (No Fiscal) para el Cliente */
+    /* 9. Non-fiscal pre-bill for the customer */
     async openPrecuentaModal(orderId = null) {
         if (!orderId) {
             if (!this.currentOrder.items.length) {
@@ -4601,7 +4601,7 @@ class LeafRestaurantPOS {
             .then(() => win.print());
     }
 
-    /* Acciones adicionales: Dividir, Transferir, Nota cliente, Cancelar, Menú POS */
+    /* Extra actions: split, transfer, customer note, cancel, POS menu */
     async openSplitOrderModal() {
         if (this.operationBusy) return;
         if (this.currentOrder.status !== "En curso" || !this.currentOrder.items?.length) {
