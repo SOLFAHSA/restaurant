@@ -92,16 +92,17 @@ class LeafRestaurantPOS {
     }
 
     getPermissions() {
+        // Until the server bootstrap arrives, show the least privileged POS; the server enforces every action anyway.
         return this.bootstrap?.permissions || {
-            can_invoice: true,
-            is_waiter_only: false,
+            can_invoice: false,
+            is_waiter_only: true,
             is_cashier_only: false,
             is_direct_cashier: false,
-            can_manage_tables: true,
-            can_create_accounts: true,
-            can_access_backend: true,
-            is_supervisor: true,
-            requires_supervisor_auth: false,
+            can_manage_tables: false,
+            can_create_accounts: false,
+            can_access_backend: false,
+            is_supervisor: false,
+            requires_supervisor_auth: true,
             linked_waiter: null,
         };
     }
