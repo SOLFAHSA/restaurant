@@ -4,6 +4,7 @@ import hmac
 import uuid
 import frappe
 from frappe import _
+from frappe.deferred_insert import deferred_insert
 from frappe.utils import cstr, flt, now_datetime
 from frappe.utils.password import check_password, get_decrypted_password
 
@@ -120,6 +121,18 @@ def employee_has_pin(employee_name):
     return bool(stored_pin)
 
 
+def _throw_audit_required():
+    frappe.throw(_(
+        "No se pudo registrar la autorización del supervisor en la bitácora; la operación no se guardó. "
+        "Intenta de nuevo o avisa al administrador."
+    ))
+
+
+def _log_error_outside_transaction(title):
+    """Queue an Error Log that survives the rollback of the failing request (native deferred insert)."""
+    deferred_insert("Error Log", [{"method": title, "error": frappe.get_traceback()}])
+
+
 def log_restaurant_audit(
     action,
     detail,
@@ -140,7 +153,13 @@ def log_restaurant_audit(
     if supervisor_user:
         subject += f" (Autorizado por: {supervisor_user})"
 
-    if frappe.db.exists("DocType", "Restaurant Audit Log"):
+    # A supervisor authorization is only valid with its audit entry: if the entry cannot be saved the caller's
+    # request fails and Frappe rolls the authorized change back with it.
+    required = result == "Autorizado" and bool(supervisor_user)
+    if not frappe.db.exists("DocType", "Restaurant Audit Log"):
+        if required:
+            _throw_audit_required()
+    else:
         try:
             frappe.get_doc({
                 "doctype": "Restaurant Audit Log",
@@ -160,7 +179,9 @@ def log_restaurant_audit(
                 "detail": cstr(detail or "")[:500],
             }).insert(ignore_permissions=True)
         except Exception:
-            frappe.log_error(frappe.get_traceback(), "Restaurant Audit Log DocType")
+            _log_error_outside_transaction("Restaurant Audit Log DocType")
+            if required:
+                _throw_audit_required()
 
     try:
         frappe.get_doc({
