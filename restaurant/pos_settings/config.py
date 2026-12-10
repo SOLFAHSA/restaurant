@@ -303,6 +303,31 @@ def get_restaurant_pos_config(pos_profile=None):
     }
 
 
+def set_profile_payments(prof_doc, modes, default_mode=None):
+    """Set the native POS Profile payments to `modes`, keeping each existing row's own settings.
+
+    Rows of modes that stay keep allow_in_returns; the default is `default_mode`, else the current
+    default when it stays, else the first mode. An empty list leaves the table unchanged.
+    """
+    wanted = []
+    for mode in modes or []:
+        if mode and mode not in wanted and frappe.db.exists("Mode of Payment", mode):
+            wanted.append(mode)
+    if not wanted:
+        return
+    current = {row.mode_of_payment: row for row in (prof_doc.payments or [])}
+    if default_mode not in wanted:
+        default_mode = next((mode for mode in wanted if cint(getattr(current.get(mode), "default", 0))), wanted[0])
+    prof_doc.set("payments", [
+        {
+            "mode_of_payment": mode,
+            "default": int(mode == default_mode),
+            "allow_in_returns": cint(getattr(current.get(mode), "allow_in_returns", 0)),
+        }
+        for mode in wanted
+    ])
+
+
 @frappe.whitelist(methods=["POST"])
 def save_restaurant_pos_config(pos_profile, config):
     """Save the full configuration edited on the restaurant POS settings screen."""
@@ -326,20 +351,8 @@ def save_restaurant_pos_config(pos_profile, config):
 
     # Payments table
     incoming_payments = config.get("payments") or []
-    if incoming_payments:
-        clean_methods = []
-        for p in incoming_payments:
-            m = p if isinstance(p, str) else p.get("mode_of_payment")
-            if m and frappe.db.exists("Mode of Payment", m) and m not in clean_methods:
-                clean_methods.append(m)
-
-        if clean_methods:
-            prof_doc.set("payments", [])
-            for idx, m in enumerate(clean_methods):
-                prof_doc.append("payments", {
-                    "mode_of_payment": m,
-                    "default": 1 if idx == 0 else 0,
-                })
+    modes = [p if isinstance(p, str) else p.get("mode_of_payment") for p in incoming_payments]
+    set_profile_payments(prof_doc, modes)
 
     prof_doc.save(ignore_permissions=True)
 

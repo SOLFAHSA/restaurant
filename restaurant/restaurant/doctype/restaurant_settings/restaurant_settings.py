@@ -7,7 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, flt
 
 from restaurant.pos_auth import SUPERVISOR_ROLES
-from restaurant.pos_settings.config import get_profile_preferences
+from restaurant.pos_settings.config import get_profile_preferences, set_profile_payments
 from restaurant.utils import validate_image_upload
 
 
@@ -137,16 +137,7 @@ class RestaurantSettings(Document):
             prof_doc.hide_images = 0 if cint(self.show_product_images) else 1
             prof_doc.disable_rounded_total = 0 if cint(self.enable_rounded_total) else 1
 
-            enabled_payments = payload["enabled_payments"]
-            if enabled_payments:
-                default_mop = payload["default_payment"]
-                prof_doc.set("payments", [])
-                for idx, mop in enumerate(enabled_payments):
-                    if frappe.db.exists("Mode of Payment", mop):
-                        prof_doc.append("payments", {
-                            "mode_of_payment": mop,
-                            "default": 1 if (mop == default_mop or (not default_mop and idx == 0)) else 0,
-                        })
+            set_profile_payments(prof_doc, payload["enabled_payments"], payload["default_payment"])
 
             prof_doc.save(ignore_permissions=True)
 
