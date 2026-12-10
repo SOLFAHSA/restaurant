@@ -122,7 +122,55 @@ async function deleteDoc(page, doctype, name) {
     if (!response.ok()) console.warn(`No se pudo borrar ${doctype} ${name}: ${response.status()}`);
 }
 
+// Frappe forms are split into tabs; this opens the tab that holds the field, as a click on that tab would.
+async function showField(page, fieldname) {
+    await page.evaluate(name => window.cur_frm.scroll_to_field(name), fieldname);
+}
+
+// Saves a form that already exists and waits until Frappe no longer marks it as unsaved.
+async function saveExistingForm(page) {
+    await page.keyboard.press("Control+s");
+    await expect(page.locator(".indicator-pill:visible", { hasText: /No guardado|Not Saved/ })).toHaveCount(0);
+}
+
+// Child tables: add a row and type into one of its cells, as a user does in the grid.
+async function addGridRow(grid) {
+    await grid.locator(".grid-add-row").first().click();
+    return grid.locator(".grid-body .grid-row").last();
+}
+
+async function fillGridCell(page, row, fieldname, value, { link = false } = {}) {
+    await row.locator(`.grid-static-col[data-fieldname="${fieldname}"]`).click();
+    const input = row.locator(`.grid-static-col[data-fieldname="${fieldname}"]`).locator("input, select").first();
+    if (link) {
+        await expect(async () => {
+            await input.fill("");
+            await input.fill(value);
+            await page.locator(".awesomplete ul li:visible", { hasText: value }).first().click({ timeout: 3000 });
+        }).toPass({ timeout: 20000 });
+    } else if (await input.evaluate(node => node.tagName) === "SELECT") {
+        await input.selectOption({ label: String(value) });
+    } else {
+        await input.fill(String(value));
+        await input.blur();
+    }
+}
+
+// Changes fields of an existing record through the API; used only to tidy up after a run.
+async function updateDoc(page, doctype, name, values) {
+    if (!name) return;
+    const response = await page.request.put(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, {
+        data: values, headers: await csrfHeaders(page),
+    });
+    if (!response.ok()) console.warn(`No se pudo actualizar ${doctype} ${name}: ${response.status()}`);
+}
+
 module.exports = {
+    updateDoc,
+    addGridRow,
+    fillGridCell,
+    saveExistingForm,
+    showField,
     addProduct,
     deleteDoc,
     field,
