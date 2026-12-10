@@ -283,6 +283,18 @@ class TestItemConfiguration(FrappeTestCase):
         self.assertEqual([row.is_default for row in stored.options], [1, 0])
         self.assertFalse(frappe.db.exists("Product Bundle", {"new_item_code": item.name}))
 
+    def test_extra_and_combo_without_quantity_take_one_unit(self):
+        item = self.make_item(restaurant_options_enabled=1)
+        drink = self.make_ingredient("Drink")
+        tray = self.make_ingredient("Tray")
+        group = self.option_group(options=[
+            {"option_label": "Pepsi", "effect": "Agregar componente", "item_code": drink.name, "additional_amount": 80},
+            {"option_label": "Bandeja", "effect": "Incluir en combo", "item_code": tray.name, "additional_amount": 30},
+        ])
+        save_option_group(item.name, group, self.item_modified(item))
+        stored = frappe.get_doc("Restaurant Option Group", {"main_item": item.name})
+        self.assertEqual([(row.item_code, row.qty) for row in stored.options], [(drink.name, 1), (tray.name, 1)])
+
     def test_option_selection_bounds_and_default_limits_are_enforced(self):
         item = self.make_item(restaurant_options_enabled=1)
         cases = [

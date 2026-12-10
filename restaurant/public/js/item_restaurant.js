@@ -224,6 +224,12 @@ class RestaurantItemEditor {
             grid_row.refresh_field("option_label");
             grid_row.refresh_field("effect");
         };
+        // A note-only option ("Bien cocido") has no product, quantity or unit.
+        const clearNoteProduct = grid_row => {
+            if (grid_row.doc.effect !== "Solo indicación") return;
+            Object.assign(grid_row.doc, { item_code: "", replaces_item: "", qty: null, uom: "", _product_name: "" });
+            grid_row.refresh_field("item_code");
+        };
         const dialog = new frappe.ui.Dialog({
             title: group.name ? "Editar grupo de opciones" : "Nuevo grupo de opciones",
             size: "extra-large",
@@ -237,7 +243,7 @@ class RestaurantItemEditor {
                 { fieldname: "options", fieldtype: "Table", label: "Opciones disponibles", in_place_edit: true, reqd: 1, data: rows, fields: [
                     { fieldname: "item_code", fieldtype: "Link", options: "Item", label: "Producto", in_list_view: 1, columns: 3, get_query: () => ({ filters: { disabled: 0, has_variants: 0, is_fixed_asset: 0 } }), onchange() { const grid_row = this.grid?.grid_rows_by_docname?.[this.doc?.name] || this.grid_row; if (grid_row) fillOption(grid_row, this.get_value ? this.get_value() : this.doc.item_code); } },
                     { fieldname: "option_label", fieldtype: "Data", label: "Opción", reqd: 1, in_list_view: 1, columns: 3 },
-                    { fieldname: "effect", fieldtype: "Select", label: "Efecto", options: "Solo indicación\nSustituir componente\nAgregar componente\nIncluir en combo", reqd: 1, default: "Agregar componente", in_list_view: 1, columns: 2 },
+                    { fieldname: "effect", fieldtype: "Select", label: "Efecto", options: "Solo indicación\nSustituir componente\nAgregar componente\nIncluir en combo", reqd: 1, default: "Agregar componente", in_list_view: 1, columns: 2, onchange() { const grid_row = this.grid?.grid_rows_by_docname?.[this.doc?.name] || this.grid_row; if (grid_row) clearNoteProduct(grid_row); } },
                     { fieldname: "additional_amount", fieldtype: "Currency", options: "currency", label: "Adicional", default: 0, in_list_view: 1, columns: 2 },
                     { fieldname: "replaces_item", fieldtype: "Link", options: "Item", label: "Componente que sustituye", get_query: () => ({ filters: { name: ["in", (this.context.recipe.rows || []).map(row => row.item_code)] } }) },
                     { fieldname: "qty", fieldtype: "Float", label: "Cantidad", precision: 6 },

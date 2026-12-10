@@ -260,7 +260,9 @@ def validate_option_group(doc):
             row.qty = float(combo_qty)
             row.uom = combo_uom
             continue
-        ingredient, _qty, _uom = _component(item.name, row.item_code, row.qty, row.uom)
+        # An empty quantity means one unit, as in combos.
+        ingredient, quantity, _factor = _component(item.name, row.item_code, 1 if row.qty in (None, "") else row.qty, row.uom)
+        row.qty = float(quantity)
         row.uom = row.uom or ingredient.stock_uom
         if row.effect == "Sustituir componente":
             # Only a substitution changes the recipe; an extra moves its own item.
