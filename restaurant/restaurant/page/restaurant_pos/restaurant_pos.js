@@ -2167,26 +2167,58 @@ class LeafRestaurantPOS {
         }
     }
 
-    async persistCurrentOrderSilently() {
-        if (!this.currentOrder.order_name && !this.currentOrder.items.length) return true;
+    // Saves run one at a time. A change made while a save is in flight is kept on screen and sent
+    // right after it with the new version token, so quick taps never collide or lose a product.
+    persistCurrentOrderSilently() {
+        if (!this.currentOrder.order_name && !this.currentOrder.items.length) return Promise.resolve(true);
+        this.orderSavePending = true;
+        if (!this.orderSaveRunning) this.orderSaveRunning = this.drainOrderSaves();
+        return this.orderSaveRunning;
+    }
+
+    async drainOrderSaves() {
+        let saved = true;
+        try {
+            while (this.orderSavePending && saved) {
+                this.orderSavePending = false;
+                saved = await this.saveCurrentOrderOnce();
+            }
+            return saved;
+        } finally {
+            this.orderSaveRunning = null;
+        }
+    }
+
+    async saveCurrentOrderOnce() {
         const openingShift = this.bootstrap?.opening_shift?.name;
+        const localOrder = this.currentOrder;
+        const sentNames = new Set(localOrder.items.map(row => row.name).filter(Boolean));
+        const unsavedRows = localOrder.items.filter(row => !row.name);
         try {
             const res = await frappe.call({
                 method: "restaurant.pos.save_pos_order",
-                args: { order: this.currentOrder },
+                args: { order: localOrder },
             });
-            if (res.message?.order) {
-                if (this.bootstrap?.opening_shift?.name !== openingShift
-                    || (res.message.order.company && res.message.order.company !== this.bootstrap?.company?.name)) {
-                    return false;
-                }
-                this.currentOrder = res.message.order;
-                this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
-                this.upsertOrderInBootstrap(this.currentOrder);
-                this.render();
+            const saved = res.message?.order;
+            if (!saved) return false;
+            if (this.bootstrap?.opening_shift?.name !== openingShift
+                || (saved.company && saved.company !== this.bootstrap?.company?.name)) {
+                return false;
+            }
+            this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
+            this.upsertOrderInBootstrap(saved);
+            if (this.currentOrder !== localOrder) return true;
+            if (this.orderSavePending) {
+                // Keep the newer local edits; take only the server identity they need for the next save.
+                const { items: savedItems = [], ...header } = saved;
+                savedItems.filter(row => !sentNames.has(row.name))
+                    .forEach((row, index) => { if (unsavedRows[index]) unsavedRows[index].name = row.name; });
+                Object.assign(localOrder, { name: header.name, modified: header.modified, order_name: header.order_name });
                 return true;
             }
-            return false;
+            this.currentOrder = saved;
+            this.render();
+            return true;
         } catch (e) {
             frappe.show_alert({
                 message: "No se pudo guardar la cuenta en el servidor. Recarga o revisa tu conexión.",
