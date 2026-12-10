@@ -137,8 +137,6 @@ def ensure_restaurant_operational_permissions():
                 **grants,
             }).insert(ignore_permissions=True)
         frappe.clear_cache(doctype=doctype)
-    ensure_sar_print_and_fields()
-    ensure_cash_denominations()
     sync_restaurant_dashboard_block()
 
 
