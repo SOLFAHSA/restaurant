@@ -154,9 +154,15 @@ def _ensure_pos_profile(company):
         "cost_center": values.cost_center,
         "write_off_limit": 1,
         "payments": [{"mode_of_payment": QA_CASH_MOP, "default": 1}],
+        "restaurant_tip_account": get_test_tip_account(company),
     })
     profile.insert(ignore_permissions=True, set_name=QA_POS_PROFILE)
     return ["POS Profile"]
+
+
+def get_test_tip_account(company):
+    """Income ledger account for test tips: the company default income account."""
+    return frappe.get_cached_value("Company", company, "default_income_account")
 
 
 def _ensure_cai():

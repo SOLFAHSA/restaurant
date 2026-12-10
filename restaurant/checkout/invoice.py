@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, nowdate, nowtime
 
-from restaurant.checkout.accounts import _resolve_payment_account, _resolve_service_income_account
+from restaurant.checkout.accounts import _resolve_payment_account, _resolve_tip_account
 from restaurant.checkout.discounts import _approve_checkout_discounts
 from restaurant.checkout.option_components import get_option_components
 from restaurant.checkout.stock import _invoice_has_stock_items
@@ -171,11 +171,8 @@ def pay_and_invoice_order(
     validate_order(doc)
 
     warehouse = prof_doc.warehouse
-    income_account = (
-        prof_doc.income_account
-        if prof_doc and getattr(prof_doc, "income_account", None)
-        else _resolve_service_income_account(company)
-    )
+    # Without a POS Profile income account ERPNext picks it natively (item, item group, brand, company default).
+    income_account = prof_doc.income_account if prof_doc and getattr(prof_doc, "income_account", None) else None
     cost_center = (
         prof_doc.cost_center
         if prof_doc and getattr(prof_doc, "cost_center", None)
@@ -235,15 +232,13 @@ def pay_and_invoice_order(
 
     service_taxes = []
     if doc.tip_amount > 0:
-        service_acc = _resolve_service_income_account(company)
-        if service_acc:
-            service_taxes.append({
-                "charge_type": "Actual",
-                "account_head": service_acc,
-                "description": "Servicio sugerido / Propina",
-                "tax_amount": flt(doc.tip_amount, 2),
-                "cost_center": cost_center,
-            })
+        service_taxes.append({
+            "charge_type": "Actual",
+            "account_head": _resolve_tip_account(prof_doc),
+            "description": "Servicio sugerido / Propina",
+            "tax_amount": flt(doc.tip_amount, 2),
+            "cost_center": cost_center,
+        })
 
     from restaurant.gift_certificates import GIFT_CERT_MOP_NAME
 

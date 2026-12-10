@@ -43,6 +43,7 @@ fixtures = [
                 "Employee-restaurant_pos_section",
                 "Employee-restaurant_pos_pin",
                 "POS Profile-branch",
+                "POS Profile-restaurant_tip_account",
                 "Sales Invoice-restaurant_section",
                 "Sales Invoice-restaurant_order",
                 "Sales Invoice-restaurant_order_number",
@@ -73,6 +74,9 @@ doc_events = {
     "Item": {
         "validate": "restaurant.item_configuration.validate_item",
         "on_update": "restaurant.item_configuration.sync_recipe_bundle_status",
+    },
+    "POS Profile": {
+        "validate": "restaurant.checkout.accounts.validate_pos_profile_tip_account",
     },
     "Product Bundle": {
         "validate": "restaurant.item_configuration.validate_managed_bundle",

@@ -129,5 +129,18 @@
   "name": "Product Bundle Item-restaurant_input_factor",
   "module": "Restaurant",
   "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_tip_account",
+  "fieldtype": "Link",
+  "options": "Account",
+  "label": "Cuenta de servicio sugerido / propina",
+  "insert_after": "expense_account",
+  "description": "Cuenta de ingreso donde el POS de restaurante registra el servicio sugerido o la propina. Debe ser de la misma empresa, de tipo Ingreso y no de grupo.",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_tip_account",
+  "module": "Restaurant",
+  "is_system_generated": 1
  }
 ]

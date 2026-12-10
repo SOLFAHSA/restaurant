@@ -4,3 +4,4 @@
 restaurant.patches.v14_0.activate_restaurant_recipes
 restaurant.patches.v14_0.simplify_command_print_modes
 restaurant.patches.v14_0.mark_restaurant_pos_items
+restaurant.patches.v14_0.set_pos_profile_tip_account
