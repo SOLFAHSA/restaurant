@@ -31,3 +31,16 @@ def resolve_cash_mode_of_payment(pos_profile, mode_names):
         return configured
     cash_modes = get_cash_modes_of_payment(available)
     return next((name for name in available if name in cash_modes), configured or None)
+
+
+def fill_profile_cash_mode(doc, method=None):
+    """POS Profile validate hook: fill an empty cash mode with the profile's first payment of native type Cash.
+
+    The POS Awesome shift closing only deducts the change given from this mode; when it is empty it assumes
+    a mode named "Cash", so a profile paying with "Efectivo" counted the change as cash in the drawer.
+    """
+    if not doc.meta.has_field("posa_cash_mode_of_payment") or cstr(doc.get("posa_cash_mode_of_payment")).strip():
+        return
+    modes = [row.mode_of_payment for row in (doc.get("payments") or []) if row.mode_of_payment]
+    cash_modes = get_cash_modes_of_payment(modes)
+    doc.posa_cash_mode_of_payment = next((mode for mode in modes if mode in cash_modes), None)
