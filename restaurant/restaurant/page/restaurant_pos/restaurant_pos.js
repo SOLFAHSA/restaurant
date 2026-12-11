@@ -6211,7 +6211,7 @@ class LeafRestaurantPOS {
         }
 
         const previewRes = await frappe.call({
-            method: "restaurant.cash_count.get_cash_count_preview",
+            method: "restaurant.cash.cash_count.get_cash_count_preview",
             args: { pos_opening_shift: shift.name },
             freeze: true,
             freeze_message: "Cargando arqueo de caja y datos del turno...",
@@ -6809,7 +6809,7 @@ class LeafRestaurantPOS {
                     return;
                 }
                 const mvRes = await frappe.call({
-                    method: "restaurant.cash_count.register_cash_count_movement",
+                    method: "restaurant.cash.cash_count.register_cash_count_movement",
                     args: {
                         type_transaction: typeTx,
                         amount: amt,
@@ -6876,7 +6876,7 @@ class LeafRestaurantPOS {
                     };
 
                     const saveRes = await frappe.call({
-                        method: "restaurant.cash_count.save_and_submit_cash_count",
+                        method: "restaurant.cash.cash_count.save_and_submit_cash_count",
                         args: { payload },
                         freeze: true,
                         freeze_message: countType === "Arqueo de Cierre"

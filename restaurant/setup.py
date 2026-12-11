@@ -270,7 +270,7 @@ def ensure_cash_denominations():
     if not frappe.db.exists("DocType", "Restaurant Cash Denomination"):
         return
     # One list for the seed and the cash count fallback; sort order follows it (10, 20, ...).
-    from restaurant.cash_count import DEFAULT_HNL_DENOMINATIONS, HNL_COIN_DENOMINATIONS
+    from restaurant.cash.cash_count import DEFAULT_HNL_DENOMINATIONS, HNL_COIN_DENOMINATIONS
 
     defaults = [
         (label, dtype, val, (index + 1) * 10)

@@ -10,7 +10,8 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
-from restaurant import cash_count, pos
+from restaurant import pos
+from restaurant.cash import cash_count
 from restaurant.tests import test_fiscal_numbering
 
 
