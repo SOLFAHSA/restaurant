@@ -333,9 +333,11 @@ def _dispatch_station_print_jobs(doc, stations, sent_at, reprint=False):
                     logo=escpos_logo(entry["logo_url"], entry["paper_width_mm"]),
                 )
                 entry["dispatched_to_hardware"] = True
-            except Exception as exc:
+            except Exception:
                 # The kitchen must still get the order: fall back to this computer's printer.
-                entry["warning"] = cstr(exc)[:140]
+                # The technical detail (address, port, socket error) stays in the Error Log, not on the screen.
+                frappe.log_error(title=_("Impresora de red de {0}").format(station_name))
+                entry["warning"] = _("No se pudo imprimir en la impresora de red.")
                 entry["browser_print"] = True
         results[station_name] = entry
     return results

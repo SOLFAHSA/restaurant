@@ -39,7 +39,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             this.upsertOrderInBootstrap(sentOrder);
             this.resetCajaForNextOrder();
             frappe.show_alert({
-                message: `Orden "${sentOrder.order_name}" enviada al Monitor de Cocina (KDS). Punto de venta listo para nuevo pedido.`,
+                message: `Orden "${this.escape(sentOrder.order_name)}" enviada al Monitor de Cocina (KDS). Punto de venta listo para nuevo pedido.`,
                 indicator: "green",
             });
         } finally {
@@ -128,7 +128,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 this.printCommandTickets(res.message, sentOrder);
                 this.resetCajaForNextOrder();
                 frappe.show_alert({
-                    message: `Comanda "${sentOrder.order_name}" enviada (${Object.keys(res.message.stations || {}).join(", ")}). Punto de venta listo para nuevo pedido.`,
+                    message: `Comanda "${this.escape(sentOrder.order_name)}" enviada (${this.escape(Object.keys(res.message.stations || {}).join(", "))}). Punto de venta listo para nuevo pedido.`,
                     indicator: "green",
                 });
             });

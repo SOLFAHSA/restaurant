@@ -346,10 +346,14 @@ class TestRestaurantCommand(FrappeTestCase):
         self.assertEqual(computer["paper_width_mm"], "58mm")
         self.assertTrue(network["dispatched_to_hardware"])
         self.assertFalse(network["browser_print"])
-        with patch("restaurant.pos_settings.stations.socket.create_connection", side_effect=OSError("sin respuesta")):
+        with patch("restaurant.pos_settings.stations.socket.create_connection", side_effect=OSError("sin respuesta")), \
+                patch("frappe.log_error") as log_error:
             failed = _dispatch_station_print_jobs(order, {"Red " + self.suffix: lines}, "2026-12-09 10:00:00")
         self.assertTrue(failed["Red " + self.suffix]["browser_print"])
-        self.assertIn("sin respuesta", failed["Red " + self.suffix]["warning"])
+        # The screen gets a plain message; the technical detail only goes to the Error Log.
+        self.assertEqual(failed["Red " + self.suffix]["warning"], "No se pudo imprimir en la impresora de red.")
+        log_error.assert_called_once()
+        self.assertIn("Red " + self.suffix, str(log_error.call_args))
 
     def test_general_station_prints_only_when_the_branch_has_commands(self):
         order = frappe._dict(branch=self.other_branch, order_name="ORD-PANTALLA", table_label="", service_type="Para llevar")

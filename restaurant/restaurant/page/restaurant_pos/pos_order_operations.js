@@ -191,7 +191,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             this.closeSplitView(false);
             this.activeTab = "Caja";
             this.render();
-            frappe.show_alert({ message: `Se creó la cuenta ${payload.new_order.order_name}.`, indicator: "green" });
+            frappe.show_alert({ message: `Se creó la cuenta ${this.escape(payload.new_order.order_name)}.`, indicator: "green" });
             if (pay) await this.openPaymentModal();
         } catch (error) {
             frappe.show_alert({ message: "No se pudo dividir la cuenta. La selección se conserva para volver a intentarlo.", indicator: "red" });
@@ -363,7 +363,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             this.activeTab = "Caja";
                             await this.loadBootstrap();
                             this.render();
-                            frappe.show_alert({ message: `Se transfirieron los platillos a la nueva cuenta ${payload.new_order.order_name}.`, indicator: "green" });
+                            frappe.show_alert({ message: `Se transfirieron los platillos a la nueva cuenta ${this.escape(payload.new_order.order_name)}.`, indicator: "green" });
                             return;
                         } else {
                             const response = await frappe.call({
@@ -385,7 +385,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             this.activeTab = "Caja";
                             await this.loadBootstrap();
                             this.render();
-                            frappe.show_alert({ message: `La cuenta se transfirió como ${payload.order.order_name}.`, indicator: "green" });
+                            frappe.show_alert({ message: `La cuenta se transfirió como ${this.escape(payload.order.order_name)}.`, indicator: "green" });
                             return;
                         }
                     }

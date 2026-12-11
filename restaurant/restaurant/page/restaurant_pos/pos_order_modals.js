@@ -292,7 +292,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 this.upsertOrderInBootstrap(this.currentOrder);
                 this.activeTab = "Caja";
                 backdrop.remove();
-                frappe.show_alert({ message: `Cuenta "${this.currentOrder.order_name}" lista`, indicator: "green" });
+                frappe.show_alert({ message: `Cuenta "${this.escape(this.currentOrder.order_name)}" lista`, indicator: "green" });
                 this.render();
             }
         });
@@ -393,7 +393,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             for (const grp of groups) {
                 const chosen = selectionsByGroup[grp.name] || [];
                 if (chosen.length < grp.min_selections) {
-                    frappe.msgprint(`Selecciona al menos ${grp.min_selections} opción en "${grp.group_name}".`);
+                    frappe.msgprint(`Selecciona al menos ${grp.min_selections} opción en "${this.escape(grp.group_name)}".`);
                     return;
                 }
             }
