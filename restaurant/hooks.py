@@ -21,8 +21,8 @@ app_include_js = [
 # Expose Honduras SAR ticket helpers to Jinja print formats and templates
 jinja = {
     "methods": [
-        "restaurant.sar_format.get_sar_ticket_context",
-        "restaurant.sar_format.format_lempiras_in_words",
+        "restaurant.checkout.sar_format.get_sar_ticket_context",
+        "restaurant.checkout.sar_format.format_lempiras_in_words",
     ]
 }
 
@@ -91,7 +91,7 @@ doc_events = {
         "on_trash": "restaurant.kitchen.kds.publish_kds_realtime_update",
     },
     "Sales Invoice": {
-        "on_cancel": "restaurant.invoice_events.reopen_order_after_invoice_cancel",
+        "on_cancel": "restaurant.checkout.invoice_events.reopen_order_after_invoice_cancel",
         "validate": [
             "restaurant.pos.validate_restaurant_invoice_stock",
         ],

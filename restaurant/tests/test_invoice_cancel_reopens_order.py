@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import frappe
 
-from restaurant import invoice_events
+from restaurant.checkout import invoice_events
 
 INVOICE = frappe._dict(name="SINV-1", company="Restaurante", restaurant_order="ORD-1")
 
@@ -76,4 +76,4 @@ class TestInvoiceCancelReopensOrder(TestCase):
 
         handler = hooks.doc_events["Sales Invoice"]["on_cancel"]
         handlers = handler if isinstance(handler, list) else [handler]
-        self.assertIn("restaurant.invoice_events.reopen_order_after_invoice_cancel", handlers)
+        self.assertIn("restaurant.checkout.invoice_events.reopen_order_after_invoice_cancel", handlers)
