@@ -37,6 +37,28 @@ class TestDefaultOrderPreset(FrappeTestCase):
         set_default_preset("No existe")
         self.assertEqual(self.defaults(), ["Entrega"])
 
+    def test_the_default_preset_cannot_be_disabled(self):
+        set_default_preset("Entrega")
+        preset = frappe.get_doc(PRESET, "Entrega")
+        preset.enabled = 0
+        with self.assertRaises(frappe.ValidationError):
+            preset.save()
+
+    def test_a_disabled_preset_cannot_become_the_default(self):
+        preset = frappe.get_doc(PRESET, "Para llevar")
+        preset.enabled = 0
+        preset.save()
+        with self.assertRaises(frappe.ValidationError):
+            set_default_preset("Para llevar")
+        self.assertEqual(self.defaults(), ["Comer en el local"])
+
+    def test_without_a_valid_default_the_server_picks_the_first_enabled_preset(self):
+        # Old data: the default and "Comer en el local" were disabled straight in the database.
+        frappe.db.set_value(PRESET, "Comer en el local", {"is_default": 0, "enabled": 0})
+        self.assertEqual(get_default_preset(), "Para llevar")
+        presets = {p.preset_name: p.is_default for p in get_order_presets()}
+        self.assertEqual(presets, {"Para llevar": 1, "Entrega": 0})
+
     def test_restaurant_settings_shows_and_saves_the_preset_flag(self):
         set_default_preset("Entrega")
         settings = frappe.get_single("Restaurant Settings")
