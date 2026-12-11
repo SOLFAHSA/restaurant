@@ -187,7 +187,7 @@ test.describe.serial("Parte A-1: configuración del restaurante (administrador)"
             document: JSON.stringify({ doctype: "Restaurant Area", area_name: `${RUN} Prohibida`, branch: BRANCH, capacity: 5 }),
         });
         expect(area.status(), "El servidor rechaza al mesero por permisos").toBe(403);
-        const station = await postMethod(waiter, "restaurant.commands.save_command", {
+        const station = await postMethod(waiter, "restaurant.pos_settings.commands.save_command", {
             document: JSON.stringify({ doctype: "Restaurant Command", command_name: `${RUN} Prohibida`, branch: BRANCH, groups: [{ item_group: ITEM_GROUP }] }),
         });
         expect(station.status(), "El servidor rechaza al mesero por permisos").toBe(403);

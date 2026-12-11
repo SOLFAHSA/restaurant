@@ -77,7 +77,7 @@ class RestaurantCommandsPage {
         this.renderPaging();
         try {
             const response = await frappe.call({
-                method: "restaurant.commands.get_commands",
+                method: "restaurant.pos_settings.commands.get_commands",
                 args: { search: this.search, start, page_length: this.pageLength, filters: JSON.stringify(this.listFilters) },
             });
             if (requestId !== this.requestId) return;
@@ -143,7 +143,7 @@ class RestaurantCommandsPage {
         this.opening = true;
         let context;
         try {
-            context = (await frappe.call({ method: "restaurant.commands.get_editor_context", args: { name } })).message;
+            context = (await frappe.call({ method: "restaurant.pos_settings.commands.get_editor_context", args: { name } })).message;
         } finally { this.opening = false; }
         const doc = context.doc;
         const selected = new Set((doc.groups || []).map(row => row.item_group));
@@ -186,7 +186,7 @@ class RestaurantCommandsPage {
                 dialog.disable_primary_action();
                 try {
                     await frappe.call({
-                        method: "restaurant.commands.save_command",
+                        method: "restaurant.pos_settings.commands.save_command",
                         args: { document: {
                             doctype: "Restaurant Command", ...(name ? { name, modified: doc.modified } : {}),
                             ...values, groups: [...selected].map(item_group => ({ item_group })),
