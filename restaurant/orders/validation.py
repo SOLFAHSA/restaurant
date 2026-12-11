@@ -25,6 +25,25 @@ def _default_order_name(doc):
 
 def validate_order(doc):
     """Validate and compute server-side totals for a Restaurant Order."""
+    meta = frappe.get_meta("Restaurant Order")
+    _normalize_header(doc, meta)
+    _set_customer(doc)
+    _set_waiter(doc)
+    _set_table(doc)
+    if not doc.cashier:
+        doc.cashier = frappe.session.user
+    _set_company_and_currency(doc)
+    _set_branch(doc, meta)
+    if not doc.order_name:
+        doc.order_name = _default_order_name(doc)
+    _check_changes_to_saved_order(doc)
+
+    sums = _price_lines(doc)
+    _set_totals(doc, sums)
+
+
+def _normalize_header(doc, meta):
+    """Trim the texts and keep status, order type and kitchen status within their allowed values."""
     doc.order_name = cstr(doc.order_name).strip()
     if len(doc.order_name) > 140:
         frappe.throw(_("El nombre de la cuenta u orden no puede superar 140 caracteres."))
@@ -33,7 +52,6 @@ def validate_order(doc):
     doc.customer_note = cstr(doc.customer_note).strip()[:500]
     doc.scheduled_time = cstr(doc.scheduled_time).strip()[:60]
 
-    meta = frappe.get_meta("Restaurant Order")
     valid_statuses = [opt.strip() for opt in (meta.get_field("status").options or "").splitlines() if opt.strip()]
     doc.status = cstr(doc.status or "En curso").strip()
     if valid_statuses and doc.status not in valid_statuses:
@@ -52,6 +70,9 @@ def validate_order(doc):
 
     doc.guests = max(1, cint(doc.guests or 1))
 
+
+def _set_customer(doc):
+    """Use the default customer when none is given and copy its name and RTN."""
     if not doc.customer:
         doc.customer = _get_default_customer()
     if not doc.customer or not frappe.db.exists("Customer", doc.customer):
@@ -64,6 +85,8 @@ def validate_order(doc):
         doc.tax_id = customer_info.tax_id
     doc.tax_id = cstr(doc.tax_id).strip()[:60]
 
+
+def _set_waiter(doc):
     if doc.waiter:
         if not frappe.db.exists("Employee", doc.waiter):
             frappe.throw(_("El mesero seleccionado no existe."))
@@ -71,6 +94,9 @@ def validate_order(doc):
     else:
         doc.waiter_name = ""
 
+
+def _set_table(doc):
+    """Reject a missing or inactive table and copy its label and area."""
     if doc.restaurant_table:
         if not frappe.db.exists("Restaurant Table", doc.restaurant_table):
             frappe.throw(_("La mesa seleccionada no existe."))
@@ -88,9 +114,8 @@ def validate_order(doc):
     else:
         doc.table_label = ""
 
-    if not doc.cashier:
-        doc.cashier = frappe.session.user
 
+def _set_company_and_currency(doc):
     if not doc.company:
         doc.company = _get_order_company()
     if not doc.currency:
@@ -100,7 +125,9 @@ def validate_order(doc):
             else "HNL"
         ) or "HNL"
 
-    # Resolve and validate multi-branch ownership (Table -> Area -> POS Profile -> Shift -> User).
+
+def _set_branch(doc, meta):
+    """Resolve and validate multi-branch ownership (Table -> Area -> POS Profile -> Shift -> User)."""
     table_branch = (
         frappe.db.get_value("Restaurant Table", doc.restaurant_table, "branch")
         if doc.restaurant_table and frappe.db.has_column("Restaurant Table", "branch")
@@ -134,87 +161,134 @@ def validate_order(doc):
             doc.branch = resolved_branch
         elif doc.get("branch"):
             doc.branch = cstr(doc.get("branch")).strip()
-    if not doc.order_name:
-        doc.order_name = _default_order_name(doc)
 
-    if not doc.is_new() and not frappe.flags.get("in_restaurant_supervisor_cancel") and not frappe.flags.get("in_restaurant_order_operation"):
-        before = doc.get_doc_before_save()
-        if before:
-            if before.status == "Facturada":
-                frappe.throw(_("Una orden facturada no puede modificarse."), frappe.PermissionError)
-            if doc.status == "Cancelada" and before.status != "Cancelada" and not is_supervisor():
-                frappe.throw(
-                    _("Solo un supervisor autorizado puede cancelar una orden."),
-                    frappe.PermissionError,
-                )
-            new_by_name = {r.name: r for r in (doc.items or []) if getattr(r, "name", None)}
-            for old_row in (before.items or []):
-                old_kds = cstr(getattr(old_row, "kds_status", "") or "Pendiente")
-                old_cancelled = cint(getattr(old_row, "is_cancelled", 0)) or old_kds == "Cancelado"
-                if old_kds not in ("", "Pendiente") and not old_cancelled:
-                    new_row = new_by_name.get(old_row.name)
-                    if not new_row:
-                        frappe.throw(
-                            _("No puedes eliminar '{0}' porque ya fue enviado a cocina. Requiere autorización de supervisor.").format(
-                                old_row.item_name or old_row.item_code
-                            ),
-                            frappe.PermissionError,
-                        )
-                    if flt(new_row.qty) < flt(old_row.qty) - 0.001:
-                        frappe.throw(
-                            _("No puedes reducir la cantidad de '{0}' porque ya fue enviado a cocina. Requiere autorización de supervisor.").format(
-                                old_row.item_name or old_row.item_code
-                            ),
-                            frappe.PermissionError,
-                        )
-                    if cstr(new_row.kds_status or "Pendiente") == "Pendiente":
-                        frappe.throw(
-                            _("No puedes revertir el estado de cocina de un platillo ya enviado."),
-                            frappe.PermissionError,
-                        )
 
+def _check_changes_to_saved_order(doc):
+    """A billed order is frozen, only a supervisor cancels, and lines sent to the kitchen cannot shrink or go back."""
+    if doc.is_new() or frappe.flags.get("in_restaurant_supervisor_cancel") or frappe.flags.get("in_restaurant_order_operation"):
+        return
+    before = doc.get_doc_before_save()
+    if not before:
+        return
+    if before.status == "Facturada":
+        frappe.throw(_("Una orden facturada no puede modificarse."), frappe.PermissionError)
+    if doc.status == "Cancelada" and before.status != "Cancelada" and not is_supervisor():
+        frappe.throw(
+            _("Solo un supervisor autorizado puede cancelar una orden."),
+            frappe.PermissionError,
+        )
+    new_by_name = {r.name: r for r in (doc.items or []) if getattr(r, "name", None)}
+    for old_row in (before.items or []):
+        old_kds = cstr(getattr(old_row, "kds_status", "") or "Pendiente")
+        old_cancelled = cint(getattr(old_row, "is_cancelled", 0)) or old_kds == "Cancelado"
+        if old_kds in ("", "Pendiente") or old_cancelled:
+            continue
+        new_row = new_by_name.get(old_row.name)
+        if not new_row:
+            frappe.throw(
+                _("No puedes eliminar '{0}' porque ya fue enviado a cocina. Requiere autorización de supervisor.").format(
+                    old_row.item_name or old_row.item_code
+                ),
+                frappe.PermissionError,
+            )
+        if flt(new_row.qty) < flt(old_row.qty) - 0.001:
+            frappe.throw(
+                _("No puedes reducir la cantidad de '{0}' porque ya fue enviado a cocina. Requiere autorización de supervisor.").format(
+                    old_row.item_name or old_row.item_code
+                ),
+                frappe.PermissionError,
+            )
+        if cstr(new_row.kds_status or "Pendiente") == "Pendiente":
+            frappe.throw(
+                _("No puedes revertir el estado de cocina de un platillo ya enviado."),
+                frappe.PermissionError,
+            )
+
+
+def _load_catalog(doc):
+    """Read once the items of the order, their ISV rate and their catalog price."""
+    item_codes = list({row.item_code for row in (doc.items or []) if row.item_code})
+    items_by_code = {}
+    tax_rate_by_item = {}
+    catalog_price_by_item = {}
+    if not item_codes:
+        return items_by_code, tax_rate_by_item, catalog_price_by_item
+    for item_row in frappe.get_all(
+        "Item",
+        filters={"name": ["in", item_codes]},
+        fields=["name", "item_name", "item_group", "stock_uom", "standard_rate"],
+    ):
+        items_by_code[item_row.name] = item_row
+        if flt(item_row.standard_rate) > 0:
+            catalog_price_by_item[item_row.name] = flt(item_row.standard_rate, 2)
+    tax_rate_by_item = _get_item_tax_rates(item_codes, doc.company)
+    selling_pl = cstr(getattr(doc, "selling_price_list", "") or "").strip()
+    for price_row in frappe.get_all(
+        "Item Price",
+        filters={"item_code": ["in", item_codes], "selling": 1},
+        fields=["item_code", "price_list", "price_list_rate"],
+        order_by="modified desc",
+    ):
+        if selling_pl and price_row.price_list == selling_pl:
+            catalog_price_by_item[price_row.item_code] = flt(price_row.price_list_rate, 2)
+        elif price_row.item_code not in catalog_price_by_item or not selling_pl:
+            catalog_price_by_item.setdefault(price_row.item_code, flt(price_row.price_list_rate, 2))
+    return items_by_code, tax_rate_by_item, catalog_price_by_item
+
+
+def _can_override_rate(doc):
+    """Only a user who can invoice, at a till whose POS Profile allows it, may type a price."""
+    allow_rate_change = 0
+    if getattr(doc, "pos_profile", None) and frappe.db.exists("POS Profile", doc.pos_profile):
+        allow_rate_change = cint(frappe.db.get_value("POS Profile", doc.pos_profile, "allow_rate_change") or 0)
+    return user_can_invoice() and bool(allow_rate_change)
+
+
+def _price_line(row, chosen_options, catalog_rate, can_override_rate):
+    """Set the unit price, options, discount and amount of one line."""
+    row.qty = flt(row.qty)
+    if row.qty <= 0:
+        frappe.throw(_("La cantidad de cada platillo debe ser mayor que cero."))
+
+    if catalog_rate > 0 and not can_override_rate:
+        row.base_rate = catalog_rate
+    elif is_waiter_only() and catalog_rate <= 0:
+        row.base_rate = 0.0
+    else:
+        row.base_rate = max(0.0, flt(row.base_rate, 2))
+        if row.base_rate == 0 and catalog_rate > 0:
+            row.base_rate = catalog_rate
+
+    if chosen_options is not None:
+        row.options_rate = flt(sum(flt(option.additional_amount, 2) for option in chosen_options), 2)
+    else:
+        # A dish without configured options keeps its price unless the order says no options.
+        row.options_rate = 0.0 if cstr(row.get("selected_options_json")).strip() == "[]" else max(0.0, flt(row.options_rate, 2))
+
+    row.discount_percentage = min(100.0, max(0.0, flt(row.discount_percentage, 2)))
+    if is_waiter_only() and row.discount_percentage > 0:
+        frappe.throw(_("Tu rol de mesero no tiene permiso para aplicar descuentos."), frappe.PermissionError)
+
+    gross_unit = flt(row.base_rate + row.options_rate, 2)
+    if gross_unit == 0 and flt(row.rate) > 0 and can_override_rate:
+        row.base_rate = flt(row.rate, 2)
+        gross_unit = row.base_rate
+
+    row.rate = flt(gross_unit * (1.0 - (row.discount_percentage / 100.0)), 2)
+    row.amount = flt(row.qty * row.rate, 2)
+
+
+def _price_lines(doc):
+    """Price every line and add up what is charged at 15 %, at 18 % and exempt."""
     command_map = _resolve_command_map(doc.get("branch"))
-
-    subtotal = 0.0
-    taxed_15 = 0.0
-    taxed_18 = 0.0
-    exempt = 0.0
+    sums = frappe._dict(subtotal=0.0, taxed_15=0.0, taxed_18=0.0, exempt=0.0)
 
     item_meta = frappe.get_meta("Restaurant Order Item")
     valid_item_kds_statuses = [
         opt.strip() for opt in (item_meta.get_field("kds_status").options or "").splitlines() if opt.strip()
     ]
-
-    item_codes = list({row.item_code for row in (doc.items or []) if row.item_code})
-    items_by_code = {}
-    tax_rate_by_item = {}
-    catalog_price_by_item = {}
-    if item_codes:
-        for item_row in frappe.get_all(
-            "Item",
-            filters={"name": ["in", item_codes]},
-            fields=["name", "item_name", "item_group", "stock_uom", "standard_rate"],
-        ):
-            items_by_code[item_row.name] = item_row
-            if flt(item_row.standard_rate) > 0:
-                catalog_price_by_item[item_row.name] = flt(item_row.standard_rate, 2)
-        tax_rate_by_item = _get_item_tax_rates(item_codes, doc.company)
-        selling_pl = cstr(getattr(doc, "selling_price_list", "") or "").strip()
-        for price_row in frappe.get_all(
-            "Item Price",
-            filters={"item_code": ["in", item_codes], "selling": 1},
-            fields=["item_code", "price_list", "price_list_rate"],
-            order_by="modified desc",
-        ):
-            if selling_pl and price_row.price_list == selling_pl:
-                catalog_price_by_item[price_row.item_code] = flt(price_row.price_list_rate, 2)
-            elif price_row.item_code not in catalog_price_by_item or not selling_pl:
-                catalog_price_by_item.setdefault(price_row.item_code, flt(price_row.price_list_rate, 2))
-
-    allow_rate_change = 0
-    if getattr(doc, "pos_profile", None) and frappe.db.exists("POS Profile", doc.pos_profile):
-        allow_rate_change = cint(frappe.db.get_value("POS Profile", doc.pos_profile, "allow_rate_change") or 0)
-    can_override_rate = user_can_invoice() and bool(allow_rate_change)
+    items_by_code, tax_rate_by_item, catalog_price_by_item = _load_catalog(doc)
+    can_override_rate = _can_override_rate(doc)
 
     missing_tax_items = []
     # Option prices come from their configuration, found by option id (or label for older orders).
@@ -227,37 +301,7 @@ def validate_order(doc):
         row.item_group = (item_info.item_group if item_info and item_info.item_group else row.item_group)
         row.uom = row.uom or (item_info.stock_uom if item_info else None)
 
-        row.qty = flt(row.qty)
-        if row.qty <= 0:
-            frappe.throw(_("La cantidad de cada platillo debe ser mayor que cero."))
-
-        catalog_rate = flt(catalog_price_by_item.get(row.item_code, 0.0), 2)
-        if catalog_rate > 0 and not can_override_rate:
-            row.base_rate = catalog_rate
-        elif is_waiter_only() and catalog_rate <= 0:
-            row.base_rate = 0.0
-        else:
-            row.base_rate = max(0.0, flt(row.base_rate, 2))
-            if row.base_rate == 0 and catalog_rate > 0:
-                row.base_rate = catalog_rate
-
-        if chosen_options is not None:
-            row.options_rate = flt(sum(flt(option.additional_amount, 2) for option in chosen_options), 2)
-        else:
-            # A dish without configured options keeps its price unless the order says no options.
-            row.options_rate = 0.0 if cstr(row.get("selected_options_json")).strip() == "[]" else max(0.0, flt(row.options_rate, 2))
-
-        row.discount_percentage = min(100.0, max(0.0, flt(row.discount_percentage, 2)))
-        if is_waiter_only() and row.discount_percentage > 0:
-            frappe.throw(_("Tu rol de mesero no tiene permiso para aplicar descuentos."), frappe.PermissionError)
-
-        gross_unit = flt(row.base_rate + row.options_rate, 2)
-        if gross_unit == 0 and flt(row.rate) > 0 and can_override_rate:
-            row.base_rate = flt(row.rate, 2)
-            gross_unit = row.base_rate
-
-        row.rate = flt(gross_unit * (1.0 - (row.discount_percentage / 100.0)), 2)
-        row.amount = flt(row.qty * row.rate, 2)
+        _price_line(row, chosen_options, flt(catalog_price_by_item.get(row.item_code, 0.0), 2), can_override_rate)
 
         tax_rate = tax_rate_by_item.get(row.item_code)
         row.tax_rate = flt(tax_rate)
@@ -279,13 +323,13 @@ def validate_order(doc):
             missing_tax_items.append(row.item_name or row.item_code)
             continue
 
-        subtotal += row.amount
+        sums.subtotal += row.amount
         if abs(row.tax_rate - 15.0) < 0.01:
-            taxed_15 += row.amount
+            sums.taxed_15 += row.amount
         elif abs(row.tax_rate - 18.0) < 0.01:
-            taxed_18 += row.amount
+            sums.taxed_18 += row.amount
         else:
-            exempt += row.amount
+            sums.exempt += row.amount
 
     if missing_tax_items:
         frappe.throw(
@@ -293,7 +337,11 @@ def validate_order(doc):
                 doc.company, ", ".join(sorted(set(missing_tax_items)))
             )
         )
+    return sums
 
+
+def _set_totals(doc, sums):
+    """Split ISV 15 % and 18 %, add the tip and set the grand total, with prices that include ISV or not."""
     from restaurant.catalog.taxes import is_tax_template_inclusive, resolve_sales_tax_template
 
     resolved_template = resolve_sales_tax_template(
@@ -306,32 +354,32 @@ def validate_order(doc):
 
     if tax_inclusive:
         # Menu prices include ISV (standard Honduras Tax with included_in_print_rate = 1).
-        doc.taxed_amount_15 = flt(taxed_15 / 1.15, 2)
-        doc.isv_15 = flt(taxed_15 - doc.taxed_amount_15, 2)
-        doc.taxed_amount_18 = flt(taxed_18 / 1.18, 2)
-        doc.isv_18 = flt(taxed_18 - doc.taxed_amount_18, 2)
-        doc.exempt_amount = flt(exempt, 2)
+        doc.taxed_amount_15 = flt(sums.taxed_15 / 1.15, 2)
+        doc.isv_15 = flt(sums.taxed_15 - doc.taxed_amount_15, 2)
+        doc.taxed_amount_18 = flt(sums.taxed_18 / 1.18, 2)
+        doc.isv_18 = flt(sums.taxed_18 - doc.taxed_amount_18, 2)
+        doc.exempt_amount = flt(sums.exempt, 2)
         doc.subtotal = flt(doc.taxed_amount_15 + doc.taxed_amount_18 + doc.exempt_amount, 2)
         doc.tax_amount = flt(doc.isv_15 + doc.isv_18, 2)
     else:
-        doc.subtotal = flt(subtotal, 2)
-        doc.taxed_amount_15 = flt(taxed_15, 2)
+        doc.subtotal = flt(sums.subtotal, 2)
+        doc.taxed_amount_15 = flt(sums.taxed_15, 2)
         # Match ERPNext Sales Invoice taxes_and_totals: accumulate taxable net per rate before rounding once.
         doc.isv_15 = flt(doc.taxed_amount_15 * 0.15, 2)
-        doc.taxed_amount_18 = flt(taxed_18, 2)
+        doc.taxed_amount_18 = flt(sums.taxed_18, 2)
         doc.isv_18 = flt(doc.taxed_amount_18 * 0.18, 2)
-        doc.exempt_amount = flt(exempt, 2)
+        doc.exempt_amount = flt(sums.exempt, 2)
         doc.tax_amount = flt(doc.isv_15 + doc.isv_18, 2)
 
     doc.tip_percentage = max(0.0, min(100.0, flt(doc.tip_percentage, 2)))
-    tip_base = flt(subtotal, 2) if tax_inclusive else doc.subtotal
+    tip_base = flt(sums.subtotal, 2) if tax_inclusive else doc.subtotal
     if doc.tip_percentage > 0:
         doc.tip_amount = flt(tip_base * (doc.tip_percentage / 100.0), 2)
     else:
         doc.tip_amount = max(0.0, flt(doc.tip_amount, 2))
 
     if tax_inclusive:
-        doc.grand_total = flt(subtotal + doc.tip_amount, 2)
+        doc.grand_total = flt(sums.subtotal + doc.tip_amount, 2)
     else:
         doc.grand_total = flt(doc.subtotal + doc.tax_amount + doc.tip_amount, 2)
 
