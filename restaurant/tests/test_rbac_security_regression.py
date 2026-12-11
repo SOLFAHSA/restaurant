@@ -121,6 +121,29 @@ class TestRBACSecurityRegression(FrappeTestCase):
         frappe.set_user(waiter)
         self.assertFalse(frappe.has_permission("POS Profile", "select"))
 
+    def test_manager_can_pick_the_company_and_uom_in_the_reports(self):
+        # Given a supervisor who opens the Restaurant reports, which filter by company,
+        # When the supervisor picks the company,
+        # Then the supervisor may select it but not open or change it, and a waiter may not even select it.
+        manager = self._make_user("qa-manager-company", ["Restaurant Manager"])
+        waiter = self._make_user("qa-waiter-company", ["Restaurant User"])
+        from restaurant.restaurant.report.sales_period import get_sales_period
+
+        company = frappe.db.get_value("Company", {}, "name")
+        period = {"company": company, "from_date": frappe.utils.today(), "to_date": frappe.utils.today()}
+        frappe.set_user(manager)
+        self.assertTrue(frappe.has_permission("Company", "select"))
+        self.assertFalse(frappe.has_permission("Company", "read"))
+        self.assertFalse(frappe.has_permission("Company", "write"))
+        self.assertEqual(get_sales_period(period)[0].company, company)
+        # Frappe asks to select every Link column of a query report, such as the product sales' UOM.
+        self.assertTrue(frappe.has_permission("UOM", "select"))
+        self.assertFalse(frappe.has_permission("UOM", "write"))
+        frappe.set_user(waiter)
+        self.assertFalse(frappe.has_permission("Company", "select"))
+        with self.assertRaises(frappe.PermissionError):
+            get_sales_period(period)
+
     def test_inactive_table_rejected_on_order(self):
         _area, inactive_table = self._make_area_and_table("Inactiva")
         item_code = self._make_item(100.0)

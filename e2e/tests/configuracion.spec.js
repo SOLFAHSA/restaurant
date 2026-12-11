@@ -2,7 +2,7 @@
 // Every step also reads the real record from the server. All records use the "E2E" prefix and are
 // deleted at the end, so the run can repeat on a development site. Never run it against production.
 const { test, expect } = require("@playwright/test");
-const { deleteDoc, field, fillField, fillLink, getDoc, listDocs, login, openDialog, postMethod, saveForm } = require("./helpers");
+const { addGridRow, deleteDoc, field, fillField, fillGridCell, fillLink, getDoc, listDocs, login, openDialog, postMethod, saveForm } = require("./helpers");
 
 const RUN = `E2E ${Date.now().toString(36).toUpperCase()}`;
 const BRANCH = process.env.E2E_BRANCH || "DEMO-REST Sucursal Centro";
@@ -141,16 +141,20 @@ test.describe.serial("Parte A-1: configuración del restaurante (administrador)"
     });
 
     test("A8 · Cuando crea una pantalla de cocina con tres etapas, entonces queda con esas etapas en orden", async () => {
+        // "Nuevo" in the kitchen monitor opens the native form of the screen.
         await page.goto("/app/restaurant-kds");
         await page.locator('[data-kds-action="new-display"]').click();
-        const sheet = page.locator(".rkds-config-sheet");
-        await fillField(sheet, "display_name", `${RUN} Cocina`);
-        const stagesInput = field(sheet, "stages");
-        for (const stage of STAGES) {
-            await stagesInput.fill(stage);
-            await page.locator(".awesomplete ul li", { hasText: stage }).first().click();
+        await expect(page).toHaveURL(/\/app\/restaurant-preparation-display\/new/);
+        await fillField(page, "display_name", `${RUN} Cocina`);
+        // The new form already brings one empty row, as for any required table: fill it first.
+        const grid = page.locator('.frappe-control[data-fieldname="stages"]');
+        const rows = grid.locator(".grid-body .grid-row");
+        for (const [index, stage] of STAGES.entries()) {
+            const row = index < await rows.count() ? rows.nth(index) : await addGridRow(grid);
+            await fillGridCell(page, row, "stage", stage, { link: true });
         }
-        await page.locator('[data-kds-action="save-display"]').click();
+        await saveForm(page, "restaurant-preparation-display");
+        await page.goto("/app/restaurant-kds");
         await expect(page.locator(".rkds-hub-card", { hasText: `${RUN} Cocina` })).toBeVisible();
 
         const [display] = await listDocs(page, "Restaurant Preparation Display", [["display_name", "=", `${RUN} Cocina`]]);

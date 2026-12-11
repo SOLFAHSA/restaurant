@@ -57,6 +57,9 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | La pantalla continúa al cobro después de la precuenta sin recargar | Unitaria (JavaScript) | `restaurant/tests/ui/precuenta_state.cjs` (4) |
 | El cajero cobra una cuenta y obtiene su factura SAR **desde el navegador** | **Extremo a extremo** | `e2e/tests/flujo-central.spec.js` |
 | El mesero **no ve** el botón de cobrar **desde el navegador** | **Extremo a extremo** | `e2e/tests/permiso-mesero.spec.js` |
+| La cocina marca un pedido y avanza de etapa **desde el navegador** | **Extremo a extremo** | `e2e/tests/cocina.spec.js` |
+| El cajero cierra la caja y el POS avisa las diferencias **desde el navegador** | **Extremo a extremo** | `e2e/tests/cierre-caja.spec.js` |
+| El supervisor consulta y descarga los reportes; el mesero no entra **desde el navegador** | **Extremo a extremo** | `e2e/tests/reportes.spec.js` |
 
 ## 3. Niveles de prueba y pirámide
 

@@ -407,9 +407,11 @@ def _editable_doc(doctype, data):
     )
 
 
-@frappe.whitelist(methods=["POST"])
 def save_display(data):
-    """Save only the declared configuration fields through the native controller."""
+    """Save only the declared configuration fields through the native controller.
+
+    Not exposed: managers configure screens in the native Restaurant Preparation Display form. Setup and tests use it.
+    """
     _require_pos_user()
     data = _parse_data(data)
     doc = _editable_doc(DISPLAY, data)

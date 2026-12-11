@@ -481,10 +481,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     }
 
     formatOrderTimestamp(creationStr) {
-        const [datePart = "", timePart = ""] = String(creationStr || "").trim().split(" ");
-        const [yyyy, mm, dd] = datePart.split("-");
-        if (!(yyyy && mm && dd)) return "Sin guardar";
-        return `${dd}/${mm}/${yyyy} ${timePart.slice(0, 8)}`.trim();
+        // Frappe's own date and time format, as in the order form.
+        return creationStr ? frappe.datetime.str_to_user(String(creationStr).trim()) : "Sin guardar";
     }
 
     openOrderInfoModal(order = this.currentOrder) {

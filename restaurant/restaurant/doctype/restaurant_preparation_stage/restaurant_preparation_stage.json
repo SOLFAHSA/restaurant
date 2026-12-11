@@ -74,6 +74,7 @@
  "states": [],
  "title_field": "stage_name",
  "search_fields": "stage_name",
+ "show_title_field_in_link": 1,
  "sort_field": "stage_name",
  "sort_order": "ASC"
 }

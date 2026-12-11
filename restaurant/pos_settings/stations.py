@@ -162,11 +162,17 @@ def get_default_preset():
     Restaurant Order Preset.is_default is the only source: the POS, the settings screens and self-order
     read it from here.
     """
-    if frappe.db.table_exists("Restaurant Order Preset"):
-        name = frappe.db.get_value("Restaurant Order Preset", {"is_default": 1, "enabled": 1}, "preset_name")
-        if name:
-            return name
-    return frappe.get_meta("Restaurant Order").get_field("service_type").default
+    field_default = frappe.get_meta("Restaurant Order").get_field("service_type").default
+    if not frappe.db.table_exists("Restaurant Order Preset"):
+        return field_default
+    name = frappe.db.get_value("Restaurant Order Preset", {"is_default": 1, "enabled": 1}, "preset_name")
+    if name:
+        return name
+    # Old data may leave no enabled default: never offer a preset the order would reject.
+    enabled = frappe.get_all("Restaurant Order Preset", filters={"enabled": 1}, pluck="preset_name", order_by="idx asc, creation asc")
+    if not enabled or field_default in enabled:
+        return field_default
+    return enabled[0]
 
 
 def set_default_preset(preset_name):
@@ -237,6 +243,11 @@ def get_order_presets():
                 rec["slot_interval_minutes"] = cint(rec.get("slot_interval_minutes") or 20)
                 rec["schedule_start_time"] = cstr(rec.get("schedule_start_time") or "12:00")
                 rec["schedule_end_time"] = cstr(rec.get("schedule_end_time") or "22:00")
+            if not any(cint(rec.get("is_default")) for rec in records):
+                # The POS opens accounts with the flagged preset: flag the one the server would use.
+                default_name = get_default_preset()
+                for rec in records:
+                    rec["is_default"] = 1 if rec.preset_name == default_name else 0
             return records
         for p in default_presets:
             if not frappe.db.exists("Restaurant Order Preset", p["preset_name"]):

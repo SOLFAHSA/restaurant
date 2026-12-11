@@ -155,8 +155,6 @@ class TestPosStartup(FrappeTestCase):
         self.assertIn('frappe.pages["restaurant-kds"].on_page_load', kds_page["script"])
         for token in (
             "Kitchen Display",
-            "Pantalla de preparación",
-            "Etapas de preparación",
             "Casi lista",
             "Lista",
             "Pantalla de",
@@ -169,10 +167,13 @@ class TestPosStartup(FrappeTestCase):
             '"restaurant.kitchen.kds.get_kds_state"',
             '"toggle_item"',
             '"dismiss_ticket"',
-            '"save_display"',
+            # Screens are created and configured in their native form.
+            'frappe.new_doc("Restaurant Preparation Display")',
+            'frappe.set_route("Form", "Restaurant Preparation Display"',
         ):
             with self.subTest(token=token):
                 self.assertIn(token, kds_page["script"])
+        self.assertNotIn('"save_display"', kds_page["script"])
         for legacy_token in ("Por Preparar", "Para Entregar", "Completadas"):
             with self.subTest(legacy_token=legacy_token):
                 self.assertNotIn(legacy_token, kds_page["script"])
