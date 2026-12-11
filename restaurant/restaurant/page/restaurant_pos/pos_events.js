@@ -389,7 +389,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 frappe.prompt(
                     [{ fieldname: "reason", fieldtype: "Small Text", label: "Motivo de cancelación", reqd: 1 }],
                     vals => resolve((vals.reason || "").trim()),
-                    `Cancelar producto (${itemLabel})`,
+                    `Cancelar producto (${this.escape(itemLabel)})`,
                     "Confirmar cancelación"
                 );
             });

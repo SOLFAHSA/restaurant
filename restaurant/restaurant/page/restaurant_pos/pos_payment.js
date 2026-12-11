@@ -459,7 +459,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 const info = res.message || {};
                 st.couponCode = info.coupon_code;
                 if (info.discount_percentage > 0) st.globalDiscountPct = info.discount_percentage;
-                frappe.show_alert({ message: `Cupón ${info.coupon_code} aplicado`, indicator: "green" });
+                frappe.show_alert({ message: `Cupón ${this.escape(info.coupon_code)} aplicado`, indicator: "green" });
                 this.render();
             }, "Validar Cupón / Promoción", "Aplicar");
             return;
@@ -483,7 +483,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 st.giftCardMaskedCode = gc.masked_code;
                 st.tenderedBuffer = "";
                 st.giftCardAmount = redeem;
-                frappe.show_alert({ message: `Certificado ${gc.masked_code} validado (${this.formatMoney(redeem)})`, indicator: "green" });
+                frappe.show_alert({ message: `Certificado ${this.escape(gc.masked_code)} validado (${this.formatMoney(redeem)})`, indicator: "green" });
                 this.render();
             }, "Canjear Certificado de Regalo", "Validar");
             return;
@@ -495,7 +495,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             });
             const lp = res.message || {};
             if (!lp.loyalty_points) {
-                frappe.msgprint(`El cliente actual no tiene puntos disponibles (${lp.loyalty_program || "Sin programa asignado"}).`);
+                frappe.msgprint(`El cliente actual no tiene puntos disponibles (${this.escape(lp.loyalty_program || "Sin programa asignado")}).`);
                 return;
             }
             frappe.prompt([{ fieldname: "pts", fieldtype: "Int", label: `Puntos a redimir (Disponibles: ${lp.loyalty_points})`, default: lp.loyalty_points }], vals => {
@@ -559,7 +559,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     freeze: true,
                     freeze_message: "Enviando comprobante por correo...",
                 });
-                frappe.show_alert({ message: `Factura ${st.invoice.name} enviada a ${vals.email}`, indicator: "green" });
+                frappe.show_alert({ message: `Factura ${this.escape(st.invoice.name)} enviada a ${this.escape(vals.email)}`, indicator: "green" });
             }, "Enviar Factura por Correo", "Enviar");
             return;
         }
@@ -582,7 +582,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             });
             const info = res.message || {};
             frappe.msgprint({
-                title: `Autofacturación · ${info.invoice}`,
+                title: `Autofacturación · ${this.escape(info.invoice)}`,
                 indicator: "blue",
                 message: `
                     <div><strong>Empresa:</strong> ${this.escape(info.company)}</div>

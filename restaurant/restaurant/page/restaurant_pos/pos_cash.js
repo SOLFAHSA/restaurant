@@ -92,7 +92,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const createdName = saveRes.message?.created?.name || "";
             backdrop.remove();
             frappe.show_alert({
-                message: `Creado exitosamente (${createdName || txType})`,
+                message: `Creado exitosamente (${this.escape(createdName || txType)})`,
                 indicator: "green",
             });
             const prof = this.getActivePosProfileObj();
@@ -168,7 +168,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 });
                 this.printCommandTickets(repRes.message, repRes.message.order);
                 frappe.show_alert({
-                    message: `Comanda ${repRes.message.order?.order_name || orderName} enviada a reimpresión`,
+                    message: `Comanda ${this.escape(repRes.message.order?.order_name || orderName)} enviada a reimpresión`,
                     indicator: "green",
                 });
             });
@@ -435,7 +435,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const closingDoc = closeRes.message?.pos_closing_shift;
             frappe.show_alert({
                 message: closingDoc
-                    ? `Turno POS cerrado correctamente (Cierre: ${closingDoc})`
+                    ? `Turno POS cerrado correctamente (Cierre: ${this.escape(closingDoc)})`
                     : "Turno de caja cerrado correctamente",
                 indicator: "green",
             });
@@ -1168,7 +1168,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             ];
                         }
                     });
-                    frappe.show_alert({ message: `${typeTx} registrado y descontado/sumado en el arqueo.`, indicator: "green" });
+                    frappe.show_alert({ message: `${this.escape(typeTx)} registrado y descontado/sumado en el arqueo.`, indicator: "green" });
                     renderWorkspace();
                 }
             });
@@ -1225,7 +1225,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     });
                     if (saveRes.message?.cash_count) {
                         frappe.show_alert({
-                            message: `Arqueo ${saveRes.message.cash_count.name} guardado (${saveRes.message.cash_count.status}).`,
+                            message: `Arqueo ${this.escape(saveRes.message.cash_count.name)} guardado (${this.escape(saveRes.message.cash_count.status)}).`,
                             indicator: "green",
                         });
                         renderConfirmedState(saveRes.message);

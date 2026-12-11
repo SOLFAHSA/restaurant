@@ -764,6 +764,6 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             }
         }
         await this.addItemToCurrentOrder(combo, chosenOptions);
-        frappe.show_alert({ message: `Combo "${combo.item_name}" aplicado a la orden`, indicator: "green" });
+        frappe.show_alert({ message: `Combo "${this.escape(combo.item_name)}" aplicado a la orden`, indicator: "green" });
     }
 };
