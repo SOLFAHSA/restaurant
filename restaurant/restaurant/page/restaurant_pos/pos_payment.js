@@ -452,15 +452,23 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         }
         if (action === "pay-screen-coupon") {
             frappe.prompt([{ fieldname: "code", fieldtype: "Data", label: "Código de Cupón", reqd: 1 }], async vals => {
-                const res = await frappe.call({
-                    method: "restaurant.pos.validate_coupon_code",
-                    args: { coupon_code: vals.code, order_total: this.currentOrder.grand_total, customer: this.currentOrder.customer },
-                });
-                const info = res.message || {};
-                st.couponCode = info.coupon_code;
-                if (info.discount_percentage > 0) st.globalDiscountPct = info.discount_percentage;
-                frappe.show_alert({ message: `Cupón ${this.escape(info.coupon_code)} aplicado`, indicator: "green" });
-                this.render();
+                if (this.payActionBusy) return;
+                this.payActionBusy = true;
+                try {
+                    const res = await frappe.call({
+                        method: "restaurant.pos.validate_coupon_code",
+                        args: { coupon_code: vals.code, order_total: this.currentOrder.grand_total, customer: this.currentOrder.customer },
+                        freeze: true,
+                        freeze_message: "Validando cupón...",
+                    });
+                    const info = res.message || {};
+                    st.couponCode = info.coupon_code;
+                    if (info.discount_percentage > 0) st.globalDiscountPct = info.discount_percentage;
+                    frappe.show_alert({ message: `Cupón ${this.escape(info.coupon_code)} aplicado`, indicator: "green" });
+                    this.render();
+                } finally {
+                    this.payActionBusy = false;
+                }
             }, "Validar Cupón / Promoción", "Aplicar");
             return;
         }
@@ -469,31 +477,48 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 { fieldname: "code", fieldtype: "Data", label: "Código de Certificado de Regalo", reqd: 1 },
                 { fieldname: "amount", fieldtype: "Currency", label: "Monto a redimir (L)", default: this.currentOrder.grand_total, reqd: 1 },
             ], async vals => {
-                const res = await frappe.call({
-                    method: "restaurant.pos.validate_gift_card",
-                    args: { card_code: vals.code },
-                });
-                const gc = res.message || {};
-                const redeem = Math.min(Number(vals.amount || 0), Number(gc.balance || 0), this.getCheckoutPreviewTotal(st));
-                if (redeem <= 0) {
-                    frappe.msgprint("Ingresa un monto mayor que cero para aplicar el certificado.");
-                    return;
+                if (this.payActionBusy) return;
+                this.payActionBusy = true;
+                try {
+                    const res = await frappe.call({
+                        method: "restaurant.pos.validate_gift_card",
+                        args: { card_code: vals.code },
+                        freeze: true,
+                        freeze_message: "Validando certificado de regalo...",
+                    });
+                    const gc = res.message || {};
+                    const redeem = Math.min(Number(vals.amount || 0), Number(gc.balance || 0), this.getCheckoutPreviewTotal(st));
+                    if (redeem <= 0) {
+                        frappe.msgprint("Ingresa un monto mayor que cero para aplicar el certificado.");
+                        return;
+                    }
+                    st.giftCardCode = vals.code;
+                    st.giftCardMaskedCode = gc.masked_code;
+                    st.tenderedBuffer = "";
+                    st.giftCardAmount = redeem;
+                    frappe.show_alert({ message: `Certificado ${this.escape(gc.masked_code)} validado (${this.formatMoney(redeem)})`, indicator: "green" });
+                    this.render();
+                } finally {
+                    this.payActionBusy = false;
                 }
-                st.giftCardCode = vals.code;
-                st.giftCardMaskedCode = gc.masked_code;
-                st.tenderedBuffer = "";
-                st.giftCardAmount = redeem;
-                frappe.show_alert({ message: `Certificado ${this.escape(gc.masked_code)} validado (${this.formatMoney(redeem)})`, indicator: "green" });
-                this.render();
             }, "Canjear Certificado de Regalo", "Validar");
             return;
         }
         if (action === "pay-screen-loyalty") {
-            const res = await frappe.call({
-                method: "restaurant.pos.get_customer_loyalty_points",
-                args: { customer: this.currentOrder.customer, company: this.bootstrap?.company?.name },
-            });
-            const lp = res.message || {};
+            if (this.payActionBusy) return;
+            this.payActionBusy = true;
+            let lp = {};
+            try {
+                const res = await frappe.call({
+                    method: "restaurant.pos.get_customer_loyalty_points",
+                    args: { customer: this.currentOrder.customer, company: this.bootstrap?.company?.name },
+                    freeze: true,
+                    freeze_message: "Consultando puntos disponibles...",
+                });
+                lp = res.message || {};
+            } finally {
+                this.payActionBusy = false;
+            }
             if (!lp.loyalty_points) {
                 frappe.msgprint(`El cliente actual no tiene puntos disponibles (${this.escape(lp.loyalty_program || "Sin programa asignado")}).`);
                 return;
@@ -506,6 +531,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             return;
         }
         if (action === "pay-screen-validate") {
+            if (this.payBusy) return;
             this.recalculateLocalTotals();
             const summary = this.paymentScreenSummary(st);
             if (summary.remaining > 0) {
@@ -519,19 +545,35 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const payments = (st.payments || [])
                 .filter(p => Number(p.amount || 0) > 0)
                 .map(p => ({ mode_of_payment: p.mode_of_payment, amount: this.roundMoney(p.amount) }));
-            const res = await this.submitCheckout({
-                order_name: this.currentOrder.name,
-                customer: this.currentOrder.customer,
-                tax_id: this.currentOrder.tax_id || "",
-                tip_percentage: this.currentOrder.tip_percentage || 0,
-                tip_amount: this.currentOrder.tip_amount || 0,
-                global_discount_percentage: st.globalDiscountPct || 0,
-                coupon_code: st.couponCode || "",
-                gift_card_code: st.giftCardCode || "",
-                gift_card_amount: st.giftCardAmount || 0,
-                loyalty_points: st.loyaltyPoints || 0,
-                payments,
-            });
+            const validateBtn = this.wrapper?.querySelector('[data-action="pay-screen-validate"]');
+            const prevValidateText = validateBtn ? validateBtn.textContent : "";
+            this.payBusy = true;
+            if (validateBtn) {
+                validateBtn.disabled = true;
+                validateBtn.textContent = "Validando…";
+            }
+            let res = null;
+            try {
+                res = await this.submitCheckout({
+                    order_name: this.currentOrder.name,
+                    customer: this.currentOrder.customer,
+                    tax_id: this.currentOrder.tax_id || "",
+                    tip_percentage: this.currentOrder.tip_percentage || 0,
+                    tip_amount: this.currentOrder.tip_amount || 0,
+                    global_discount_percentage: st.globalDiscountPct || 0,
+                    coupon_code: st.couponCode || "",
+                    gift_card_code: st.giftCardCode || "",
+                    gift_card_amount: st.giftCardAmount || 0,
+                    loyalty_points: st.loyaltyPoints || 0,
+                    payments,
+                });
+            } finally {
+                this.payBusy = false;
+                if (validateBtn && validateBtn.isConnected) {
+                    validateBtn.disabled = false;
+                    validateBtn.textContent = prevValidateText;
+                }
+            }
             if (!res) return;
 
             const invoice = res.message.invoice;
@@ -566,21 +608,37 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         if (action === "pay-screen-whatsapp-receipt") {
             if (!st.invoice?.name) return;
             frappe.prompt([{ fieldname: "phone", fieldtype: "Data", label: "Número WhatsApp (opcional con código de país)" }], async vals => {
-                const res = await frappe.call({
-                    method: "restaurant.pos.get_whatsapp_invoice_share_link",
-                    args: { invoice_name: st.invoice.name, phone: vals.phone || "" },
-                });
-                if (res.message?.url) window.open(res.message.url, "_blank", "noopener");
+                if (this.payActionBusy) return;
+                this.payActionBusy = true;
+                try {
+                    const res = await frappe.call({
+                        method: "restaurant.pos.get_whatsapp_invoice_share_link",
+                        args: { invoice_name: st.invoice.name, phone: vals.phone || "" },
+                        freeze: true,
+                        freeze_message: "Preparando enlace de WhatsApp...",
+                    });
+                    if (res.message?.url) window.open(res.message.url, "_blank", "noopener");
+                } finally {
+                    this.payActionBusy = false;
+                }
             }, "Compartir Factura por WhatsApp", "Abrir WhatsApp");
             return;
         }
         if (action === "pay-screen-self-invoice") {
-            if (!st.invoice?.name) return;
-            const res = await frappe.call({
-                method: "restaurant.pos.get_self_invoicing_receipt_data",
-                args: { invoice_name: st.invoice.name },
-            });
-            const info = res.message || {};
+            if (!st.invoice?.name || this.payActionBusy) return;
+            this.payActionBusy = true;
+            let info = {};
+            try {
+                const res = await frappe.call({
+                    method: "restaurant.pos.get_self_invoicing_receipt_data",
+                    args: { invoice_name: st.invoice.name },
+                    freeze: true,
+                    freeze_message: "Cargando comprobante fiscal...",
+                });
+                info = res.message || {};
+            } finally {
+                this.payActionBusy = false;
+            }
             frappe.msgprint({
                 title: `Autofacturación · ${this.escape(info.invoice)}`,
                 indicator: "blue",
@@ -633,7 +691,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </div>
                 </div>
 
-                <p>ERPNext asigna el CAI y el folio al emitir la factura.</p>
+                <p>El sistema asigna automáticamente el CAI y el correlativo fiscal al emitir la factura.</p>
 
                 <div style="display:grid;grid-template-columns:${this.getRposConfig().tips_enabled !== 0 ? "1fr 1fr" : "1fr"};gap:12px;">
                     <div class="rpos-field">
@@ -867,7 +925,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 </div>
             `,
             `
-                <button type="button" class="rpos-btn-secondary" data-inv-desk>Ver en ERPNext</button>
+                <button type="button" class="rpos-btn-secondary" data-inv-desk>Ver factura completa</button>
                 <button type="button" class="rpos-btn-primary" data-inv-print>🖨 Imprimir Factura SAR</button>
                 <button type="button" class="rpos-btn-green" data-modal-close>${this.paymentScreenState?.step === "done" ? "Cerrar" : "Continuar"}</button>
             `,
@@ -953,6 +1011,14 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 this.bootstrap.areas = payload.areas;
             }
         } else if (hasSavedName) {
+            const confirmed = await new Promise(resolve => {
+                frappe.confirm(
+                    "¿Deseas quitar todos los productos de la cuenta actual?",
+                    () => resolve(true),
+                    () => resolve(false)
+                );
+            });
+            if (!confirmed) return;
             const res = await frappe.call({
                 method: "restaurant.pos.clear_pos_order",
                 type: "POST",
@@ -971,6 +1037,14 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 this.bootstrap.areas = res.message.areas;
             }
         } else {
+            const confirmed = await new Promise(resolve => {
+                frappe.confirm(
+                    "¿Deseas quitar todos los productos agregados a la cuenta actual?",
+                    () => resolve(true),
+                    () => resolve(false)
+                );
+            });
+            if (!confirmed) return;
             this.currentOrder.items = [];
             this.currentOrder.tip_percentage = 0;
             this.currentOrder.tip_amount = 0;

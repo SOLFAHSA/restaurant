@@ -226,10 +226,17 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             return;
         }
         if (action === "reset-draft-order") {
-            this.currentOrder = this.createBlankOrder();
-            this.selectedLineIndex = -1;
-            this.selectedOrderPreviewName = "";
-            this.render();
+            const resetDraft = () => {
+                this.currentOrder = this.createBlankOrder();
+                this.selectedLineIndex = -1;
+                this.selectedOrderPreviewName = "";
+                this.render();
+            };
+            if ((this.currentOrder?.items || []).length > 0) {
+                frappe.confirm("¿Deseas descartar los productos de la orden en borrador?", resetDraft);
+            } else {
+                resetDraft();
+            }
             return;
         }
         if (action === "order-info") {
@@ -421,7 +428,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         this.recalculateLocalTotals();
         this.render();
         frappe.show_alert({
-            message: "Producto cancelado y notificado a cocina con registro de auditoría.",
+            message: "Producto cancelado y avisado a cocina (quedó anotado en la bitácora).",
             indicator: "orange",
         });
     }

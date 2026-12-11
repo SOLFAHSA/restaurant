@@ -96,6 +96,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
         backdrop.querySelectorAll("[data-cmd-station]").forEach(btn => {
             btn.addEventListener("click", async () => {
+                if (this.cmdPrintBusy || btn.disabled) return;
                 const reprint = backdrop.querySelector("[data-cmd-reprint]").checked;
                 if (btn.dataset.empty && !reprint) {
                     frappe.msgprint("No hay platillos pendientes para este destino. Marca «Reimprimir» si necesitas otra copia.");
@@ -109,28 +110,35 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     );
                     if (!auth) return;
                 }
-                const res = await frappe.call({
-                    method: "restaurant.pos.send_order_to_kitchen",
-                    args: {
-                        order_name: this.currentOrder.name,
-                        station: btn.dataset.cmdStation,
-                        include_sent: reprint ? 1 : 0,
-                    },
-                    freeze: true,
-                    freeze_message: "Enviando comanda a impresora...",
-                });
-                backdrop.remove();
-                const sentOrder = res.message.order;
-                if (res.message.areas) {
-                    this.bootstrap.areas = res.message.areas;
+                this.cmdPrintBusy = true;
+                btn.disabled = true;
+                try {
+                    const res = await frappe.call({
+                        method: "restaurant.pos.send_order_to_kitchen",
+                        args: {
+                            order_name: this.currentOrder.name,
+                            station: btn.dataset.cmdStation,
+                            include_sent: reprint ? 1 : 0,
+                        },
+                        freeze: true,
+                        freeze_message: "Enviando comanda a impresora...",
+                    });
+                    backdrop.remove();
+                    const sentOrder = res.message.order;
+                    if (res.message.areas) {
+                        this.bootstrap.areas = res.message.areas;
+                    }
+                    this.upsertOrderInBootstrap(sentOrder);
+                    this.printCommandTickets(res.message, sentOrder);
+                    this.resetCajaForNextOrder();
+                    frappe.show_alert({
+                        message: `Comanda "${this.escape(sentOrder.order_name)}" enviada (${this.escape(Object.keys(res.message.stations || {}).join(", "))}). Punto de venta listo para nuevo pedido.`,
+                        indicator: "green",
+                    });
+                } finally {
+                    this.cmdPrintBusy = false;
+                    if (btn.isConnected) btn.disabled = false;
                 }
-                this.upsertOrderInBootstrap(sentOrder);
-                this.printCommandTickets(res.message, sentOrder);
-                this.resetCajaForNextOrder();
-                frappe.show_alert({
-                    message: `Comanda "${this.escape(sentOrder.order_name)}" enviada (${this.escape(Object.keys(res.message.stations || {}).join(", "))}). Punto de venta listo para nuevo pedido.`,
-                    indicator: "green",
-                });
             });
         });
     }

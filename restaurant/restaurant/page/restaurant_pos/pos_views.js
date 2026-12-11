@@ -314,7 +314,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const customerBtnLabel = (!rawCustName || rawCustName.toUpperCase() === "CONSUMIDOR FINAL")
             ? "Cliente"
             : rawCustName;
-        const pendingLines = (this.currentOrder.items || []).filter(
+        const activeOrderLines = (this.currentOrder.items || []).filter(
+            row => !row.is_cancelled && row.kds_status !== "Cancelado"
+        );
+        const hasActiveLines = activeOrderLines.length > 0;
+        const pendingLines = activeOrderLines.filter(
             row => (row.kds_status || "Pendiente") === "Pendiente"
         );
         const pendingByGroup = {};
@@ -403,16 +407,16 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <button type="button" class="rpos-ctrl-btn" data-action="open-customer-modal" title="Cliente: ${this.escape(this.currentOrder.customer_name)} (RTN: ${this.escape(this.currentOrder.tax_id || "N/A")})" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                             ${this.escape(customerBtnLabel)}
                         </button>
-                        <button type="button" class="rpos-ctrl-btn" data-action="open-note-modal" title="Agregar comentario o nota al platillo seleccionado">
+                        <button type="button" class="rpos-ctrl-btn" data-action="open-note-modal" ${hasActiveLines ? "" : "disabled"} title="${hasActiveLines ? "Agregar comentario o nota al platillo seleccionado" : "Agrega primero un platillo a la cuenta para escribir una nota"}">
                             Nota
                         </button>
-                        <button type="button" class="rpos-ctrl-btn ${presetClass}" data-action="open-preset" title="Seleccionar modalidad de operación" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                        <button type="button" class="rpos-ctrl-btn ${presetClass}" data-action="open-preset" title="Seleccionar modalidad de servicio" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                             ${this.escape(presetLabel)}
                         </button>
-                        <button type="button" class="rpos-ctrl-btn" data-action="clear-current-order" title="Vaciar la orden o eliminar todo el contenido del Punto de Venta">
+                        <button type="button" class="rpos-ctrl-btn" data-action="clear-current-order" ${(hasActiveLines || this.currentOrder.name) ? "" : "disabled"} title="${(hasActiveLines || this.currentOrder.name) ? "Vaciar los productos de la cuenta actual" : "La cuenta ya está vacía"}">
                             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                         </button>
-                        <button type="button" class="rpos-ctrl-btn is-command ${pendingLines.length ? "has-pending" : ""}" data-action="open-command-modal" title="Comandar: imprimir comandas de cocina o barra por estación">
+                        <button type="button" class="rpos-ctrl-btn is-command ${pendingLines.length ? "has-pending" : ""}" data-action="open-command-modal" ${hasActiveLines ? "" : "disabled"} title="${hasActiveLines ? "Comandar: imprimir comandas de cocina o barra por estación" : "Agrega platillos a la cuenta antes de comandar"}">
                             🖨 Comandar${pendingLines.length ? ` (${pendingLines.length})` : ""}
                         </button>
                         <button type="button" class="rpos-ctrl-btn" data-action="open-actions-modal" title="Más acciones de la orden">
@@ -463,7 +467,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             </button>
                         ` : "")}
                         ${this.canInvoice() ? `
-                        <button type="button" class="rpos-bottom-btn is-pay ${this.currentOrder.items.length ? "has-items" : ""}" data-action="open-payment-modal">
+                        <button type="button" class="rpos-bottom-btn is-pay ${hasActiveLines ? "has-items" : ""}" data-action="open-payment-modal" ${hasActiveLines ? "" : 'disabled title="Agrega al menos un platillo a la cuenta antes de cobrar"'}>
                             <span>Pago</span>
                         </button>
                         ` : ""}

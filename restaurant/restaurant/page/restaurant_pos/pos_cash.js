@@ -62,43 +62,55 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             "600px"
         );
 
-        backdrop.querySelector("[data-cm-submit]").addEventListener("click", async () => {
+        const cmSubmitBtn = backdrop.querySelector("[data-cm-submit]");
+        cmSubmitBtn.addEventListener("click", async () => {
+            if (cmSubmitBtn.disabled) return;
             const txType = backdrop.querySelector("[data-cm-type]").value;
             const amount = Number(backdrop.querySelector("[data-cm-amount]").value || 0);
             const note = backdrop.querySelector("[data-cm-note]").value.trim();
             if (!txType) {
-                frappe.msgprint("Tipo de transacción es requerido.");
+                frappe.msgprint("Selecciona el tipo de movimiento (ingreso o retiro de efectivo).");
                 return;
             }
             if (amount <= 0) {
-                frappe.msgprint("Monto es requerido.");
+                frappe.msgprint("Ingresa un monto mayor que L 0.00 para registrar el movimiento.");
                 return;
             }
             if (!note) {
-                frappe.msgprint("Nota es requerido.");
+                frappe.msgprint("Escribe el motivo del movimiento de efectivo para continuar.");
                 return;
             }
-            const saveRes = await frappe.call({
-                method: "restaurant.pos.create_cash_movement",
-                args: {
-                    type_transaction: txType,
-                    amount,
-                    note,
-                    pos_opening_shift: shift.name,
-                },
-                freeze: true,
-                freeze_message: "Registrando movimiento de efectivo en POS Awesome...",
-            });
-            const createdName = saveRes.message?.created?.name || "";
-            backdrop.remove();
-            frappe.show_alert({
-                message: `Creado exitosamente (${this.escape(createdName || txType)})`,
-                indicator: "green",
-            });
-            const prof = this.getActivePosProfileObj();
-            const fmt = prof.print_format_for_online || prof.cash_movements_format;
-            if (createdName && fmt) {
-                this.openPosaPrintView("Retiro de efectivo", createdName, fmt, prof.letter_head);
+            const originalLabel = cmSubmitBtn.textContent;
+            cmSubmitBtn.disabled = true;
+            cmSubmitBtn.textContent = "Guardando…";
+            try {
+                const saveRes = await frappe.call({
+                    method: "restaurant.pos.create_cash_movement",
+                    args: {
+                        type_transaction: txType,
+                        amount,
+                        note,
+                        pos_opening_shift: shift.name,
+                    },
+                    freeze: true,
+                    freeze_message: "Registrando movimiento de efectivo...",
+                });
+                const createdName = saveRes.message?.created?.name || "";
+                backdrop.remove();
+                frappe.show_alert({
+                    message: `Creado exitosamente (${this.escape(createdName || txType)})`,
+                    indicator: "green",
+                });
+                const prof = this.getActivePosProfileObj();
+                const fmt = prof.print_format_for_online || prof.cash_movements_format;
+                if (createdName && fmt) {
+                    this.openPosaPrintView("Retiro de efectivo", createdName, fmt, prof.letter_head);
+                }
+            } finally {
+                if (cmSubmitBtn.isConnected) {
+                    cmSubmitBtn.disabled = false;
+                    cmSubmitBtn.textContent = originalLabel;
+                }
             }
         });
     }
@@ -147,6 +159,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
         backdrop.querySelectorAll("[data-reprint-order]").forEach(btn => {
             btn.addEventListener("click", async () => {
+                if (btn.disabled) return;
                 const orderName = btn.dataset.reprintOrder;
                 if (this.requiresSupervisorAuth()) {
                     const auth = await this.requestSupervisorAuthModal(
@@ -156,21 +169,31 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     );
                     if (!auth) return;
                 }
-                const repRes = await frappe.call({
-                    method: "restaurant.pos.send_order_to_kitchen",
-                    args: {
-                        order_name: orderName,
-                        station: "ALL",
-                        include_sent: 1,
-                    },
-                    freeze: true,
-                    freeze_message: "Reimprimiendo comanda...",
-                });
-                this.printCommandTickets(repRes.message, repRes.message.order);
-                frappe.show_alert({
-                    message: `Comanda ${this.escape(repRes.message.order?.order_name || orderName)} enviada a reimpresión`,
-                    indicator: "green",
-                });
+                const originalLabel = btn.textContent;
+                btn.disabled = true;
+                btn.textContent = "Reimprimiendo…";
+                try {
+                    const repRes = await frappe.call({
+                        method: "restaurant.pos.send_order_to_kitchen",
+                        args: {
+                            order_name: orderName,
+                            station: "ALL",
+                            include_sent: 1,
+                        },
+                        freeze: true,
+                        freeze_message: "Reimprimiendo comanda...",
+                    });
+                    this.printCommandTickets(repRes.message, repRes.message.order);
+                    frappe.show_alert({
+                        message: `Comanda ${this.escape(repRes.message.order?.order_name || orderName)} enviada a reimpresión`,
+                        indicator: "green",
+                    });
+                } finally {
+                    if (btn.isConnected) {
+                        btn.disabled = false;
+                        btn.textContent = originalLabel;
+                    }
+                }
             });
         });
     }
@@ -407,7 +430,18 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             });
         });
 
+        let closingBusy = false;
+        const closeConfirmBtn = backdrop.querySelector("[data-close-confirm]");
+        const diffContinueBtn = backdrop.querySelector("[data-diff-continue]");
         const executeClose = async () => {
+            if (closingBusy) return;
+            closingBusy = true;
+            const prevConfirmText = closeConfirmBtn ? closeConfirmBtn.textContent : "";
+            if (closeConfirmBtn) {
+                closeConfirmBtn.disabled = true;
+                closeConfirmBtn.textContent = "Cerrando…";
+            }
+            if (diffContinueBtn) diffContinueBtn.disabled = true;
             const enteredByMop = {};
             backdrop.querySelectorAll("[data-close-mop]").forEach(inp => {
                 enteredByMop[inp.dataset.closeMop] = Math.max(0, Number(inp.value || 0));
@@ -419,31 +453,40 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     : Number(r.expected_amount || 0),
             }));
             const note = (backdrop.querySelector("[data-close-note]")?.value || "").trim();
-            const closeRes = await frappe.call({
-                method: "restaurant.pos.close_pos_shift",
-                args: {
-                    pos_opening_shift: shift.name,
-                    closing_amounts: closingAmounts,
-                    note,
-                },
-                freeze: true,
-                freeze_message: "Cerrando turno y generando POS Closing Shift...",
-            });
-            backdrop.remove();
-            const prof = this.getActivePosProfileObj();
-            this.bootstrap.opening_shift = null;
-            const closingDoc = closeRes.message?.pos_closing_shift;
-            frappe.show_alert({
-                message: closingDoc
-                    ? `Turno POS cerrado correctamente (Cierre: ${this.escape(closingDoc)})`
-                    : "Turno de caja cerrado correctamente",
-                indicator: "green",
-            });
-            const fmt = prof.print_format_for_online || prof.close_pos_format;
-            if (closingDoc && fmt) {
-                this.openPosaPrintView("POS Closing Shift", closingDoc, fmt, prof.letter_head);
+            try {
+                const closeRes = await frappe.call({
+                    method: "restaurant.pos.close_pos_shift",
+                    args: {
+                        pos_opening_shift: shift.name,
+                        closing_amounts: closingAmounts,
+                        note,
+                    },
+                    freeze: true,
+                    freeze_message: "Cerrando turno y registrando el cierre de caja...",
+                });
+                backdrop.remove();
+                const prof = this.getActivePosProfileObj();
+                this.bootstrap.opening_shift = null;
+                const closingDoc = closeRes.message?.pos_closing_shift;
+                frappe.show_alert({
+                    message: closingDoc
+                        ? `Turno POS cerrado correctamente (Cierre: ${this.escape(closingDoc)})`
+                        : "Turno de caja cerrado correctamente",
+                    indicator: "green",
+                });
+                const fmt = prof.print_format_for_online || prof.close_pos_format;
+                if (closingDoc && fmt) {
+                    this.openPosaPrintView("POS Closing Shift", closingDoc, fmt, prof.letter_head);
+                }
+                this.openShiftDialog();
+            } finally {
+                closingBusy = false;
+                if (closeConfirmBtn && closeConfirmBtn.isConnected) {
+                    closeConfirmBtn.disabled = false;
+                    closeConfirmBtn.textContent = prevConfirmText;
+                }
+                if (diffContinueBtn && diffContinueBtn.isConnected) diffContinueBtn.disabled = false;
             }
-            this.openShiftDialog();
         };
 
         const warnOverlay = backdrop.querySelector("[data-close-warn]");
@@ -732,7 +775,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </h3>
                     <p style="margin:0 0 14px;color:#475569;font-size:13px;">
                         ${c.pos_closing_shift
-                    ? `Turno <strong>${this.escape(c.pos_opening_shift)}</strong> cerrado con POS Closing Shift <strong>${this.escape(c.pos_closing_shift)}</strong>.`
+                    ? `Turno <strong>${this.escape(c.pos_opening_shift)}</strong> cerrado con comprobante de cierre <strong>${this.escape(c.pos_closing_shift)}</strong>.`
                     : `Arqueo parcial guardado para el turno <strong>${this.escape(c.pos_opening_shift)}</strong>.`}
                     </p>
                     <div class="rpos-arq-kpis" style="max-width:780px;margin:0 auto 14px;text-align:left;">
@@ -1050,8 +1093,15 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             });
 
             rootEl.querySelector("[data-arq-reset-denom]")?.addEventListener("click", () => {
-                denomState.forEach(d => { d.quantity = 0; });
-                renderWorkspace();
+                const hasCounted = denomState.some(d => Number(d.quantity || 0) > 0);
+                if (!hasCounted) return;
+                frappe.confirm(
+                    "¿Deseas reiniciar a cero todas las cantidades contadas de billetes y monedas?",
+                    () => {
+                        denomState.forEach(d => { d.quantity = 0; });
+                        renderWorkspace();
+                    }
+                );
             });
 
             rootEl.querySelectorAll("[data-denom-dec]").forEach(btn => {
@@ -1136,7 +1186,9 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 });
             });
 
-            rootEl.querySelector("[data-arq-mv-add]")?.addEventListener("click", async () => {
+            const arqMvAddBtn = rootEl.querySelector("[data-arq-mv-add]");
+            arqMvAddBtn?.addEventListener("click", async () => {
+                if (arqMvAddBtn.disabled) return;
                 const typeTx = rootEl.querySelector("[data-arq-mv-type]")?.value || "Retiro";
                 const amt = Number(rootEl.querySelector("[data-arq-mv-amount]")?.value || 0);
                 const note = (rootEl.querySelector("[data-arq-mv-note]")?.value || "").trim();
@@ -1148,28 +1200,38 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     frappe.show_alert({ message: "Ingresa el motivo o descripción del ingreso/egreso.", indicator: "orange" });
                     return;
                 }
-                const mvRes = await frappe.call({
-                    method: "restaurant.cash.cash_count.register_cash_count_movement",
-                    args: {
-                        type_transaction: typeTx,
-                        amount: amt,
-                        note,
-                        pos_opening_shift: snapshot.pos_opening_shift,
-                    },
-                    freeze: true,
-                    freeze_message: "Registrando movimiento de efectivo...",
-                });
-                if (mvRes.message) {
-                    snapshot = mvRes.message;
-                    (snapshot.payment_methods || []).forEach(m => {
-                        if (!Number(m.is_cash) && !methodDetails[m.mode_of_payment]) {
-                            methodDetails[m.mode_of_payment] = [
-                                { pos_terminal: "", bank_name: "", reference: "", amount: 0 },
-                            ];
-                        }
+                const prevText = arqMvAddBtn.textContent;
+                arqMvAddBtn.disabled = true;
+                arqMvAddBtn.textContent = "Guardando…";
+                try {
+                    const mvRes = await frappe.call({
+                        method: "restaurant.cash.cash_count.register_cash_count_movement",
+                        args: {
+                            type_transaction: typeTx,
+                            amount: amt,
+                            note,
+                            pos_opening_shift: snapshot.pos_opening_shift,
+                        },
+                        freeze: true,
+                        freeze_message: "Registrando movimiento de efectivo...",
                     });
-                    frappe.show_alert({ message: `${this.escape(typeTx)} registrado y descontado/sumado en el arqueo.`, indicator: "green" });
-                    renderWorkspace();
+                    if (mvRes.message) {
+                        snapshot = mvRes.message;
+                        (snapshot.payment_methods || []).forEach(m => {
+                            if (!Number(m.is_cash) && !methodDetails[m.mode_of_payment]) {
+                                methodDetails[m.mode_of_payment] = [
+                                    { pos_terminal: "", bank_name: "", reference: "", amount: 0 },
+                                ];
+                            }
+                        });
+                        frappe.show_alert({ message: `${this.escape(typeTx)} registrado y descontado/sumado en el arqueo.`, indicator: "green" });
+                        renderWorkspace();
+                    }
+                } finally {
+                    if (arqMvAddBtn.isConnected) {
+                        arqMvAddBtn.disabled = false;
+                        arqMvAddBtn.textContent = prevText;
+                    }
                 }
             });
 

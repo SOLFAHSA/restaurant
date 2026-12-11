@@ -116,7 +116,9 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             frappe.set_route("Workspaces", "Restaurante");
         });
 
-        backdrop.querySelector("[data-shift-open]").addEventListener("click", async () => {
+        const shiftOpenBtn = backdrop.querySelector("[data-shift-open]");
+        shiftOpenBtn.addEventListener("click", async () => {
+            if (shiftOpenBtn.disabled) return;
             const company = companySel.value;
             const profile = profileSel.value;
             const balanceDetails = [];
@@ -130,19 +132,29 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 frappe.msgprint("Selecciona una empresa y un perfil de Punto de Venta válido.");
                 return;
             }
-            await frappe.call({
-                method: "restaurant.pos.open_pos_shift",
-                args: {
-                    company,
-                    pos_profile: profile,
-                    balance_details: balanceDetails,
-                },
-                freeze: true,
-                freeze_message: "Creando turno de apertura de POS...",
-            });
-            backdrop.remove();
-            frappe.show_alert({ message: "Turno de Punto de Venta abierto correctamente", indicator: "green" });
-            await this.onShow();
+            const prevLabel = shiftOpenBtn.textContent;
+            shiftOpenBtn.disabled = true;
+            shiftOpenBtn.textContent = "Abriendo turno…";
+            try {
+                await frappe.call({
+                    method: "restaurant.pos.open_pos_shift",
+                    args: {
+                        company,
+                        pos_profile: profile,
+                        balance_details: balanceDetails,
+                    },
+                    freeze: true,
+                    freeze_message: "Abriendo turno de caja...",
+                });
+                backdrop.remove();
+                frappe.show_alert({ message: "Turno de Punto de Venta abierto correctamente", indicator: "green" });
+                await this.onShow();
+            } finally {
+                if (shiftOpenBtn.isConnected) {
+                    shiftOpenBtn.disabled = false;
+                    shiftOpenBtn.textContent = prevLabel;
+                }
+            }
         });
     }
 
@@ -264,7 +276,9 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             if (opt && opt.dataset.rtn) rtnInp.value = opt.dataset.rtn;
         });
 
-        backdrop.querySelector("[data-acc-submit]").addEventListener("click", async () => {
+        const accSubmitBtn = backdrop.querySelector("[data-acc-submit]");
+        accSubmitBtn.addEventListener("click", async () => {
+            if (accSubmitBtn.disabled) return;
             const orderName = backdrop.querySelector("[data-acc-name]").value.trim();
             const payload = isEdit
                 ? { ...this.currentOrder }
@@ -280,20 +294,30 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             payload.restaurant_table = dineIn ? backdrop.querySelector("[data-acc-table]").value : "";
             payload.guests = dineIn ? Number(backdrop.querySelector("[data-acc-guests]").value || 1) : 1;
 
-            const res = await frappe.call({
-                method: "restaurant.pos.save_pos_order",
-                args: { order: payload },
-                freeze: true,
-                freeze_message: "Guardando cuenta u orden...",
-            });
-            if (res.message?.order) {
-                this.currentOrder = res.message.order;
-                this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
-                this.upsertOrderInBootstrap(this.currentOrder);
-                this.activeTab = "Caja";
-                backdrop.remove();
-                frappe.show_alert({ message: `Cuenta "${this.escape(this.currentOrder.order_name)}" lista`, indicator: "green" });
-                this.render();
+            const prevLabel = accSubmitBtn.textContent;
+            accSubmitBtn.disabled = true;
+            accSubmitBtn.textContent = "Guardando…";
+            try {
+                const res = await frappe.call({
+                    method: "restaurant.pos.save_pos_order",
+                    args: { order: payload },
+                    freeze: true,
+                    freeze_message: "Guardando cuenta...",
+                });
+                if (res.message?.order) {
+                    this.currentOrder = res.message.order;
+                    this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
+                    this.upsertOrderInBootstrap(this.currentOrder);
+                    this.activeTab = "Caja";
+                    backdrop.remove();
+                    frappe.show_alert({ message: `Cuenta "${this.escape(this.currentOrder.order_name)}" lista`, indicator: "green" });
+                    this.render();
+                }
+            } finally {
+                if (accSubmitBtn.isConnected) {
+                    accSubmitBtn.disabled = false;
+                    accSubmitBtn.textContent = prevLabel;
+                }
             }
         });
     }
@@ -472,7 +496,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             enable_scheduling: Number(p.enable_scheduling || 0),
         }));
         const backdrop = this.createModal(
-            "Seleccionar el ajuste preestablecido",
+            "Seleccionar modalidad de servicio",
             `
                 <div class="rpos-preset-list">
                     ${presets.map(p => `
@@ -812,28 +836,44 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     editingCustomer = null;
                     renderBody();
                 });
-                body.querySelector("[data-edit-cust-save]").addEventListener("click", async () => {
-                    const cName = body.querySelector("[data-edit-cust-name]").value.trim();
+                const saveCustBtn = body.querySelector("[data-edit-cust-save]");
+                saveCustBtn.addEventListener("click", async () => {
+                    if (saveCustBtn.disabled) return;
+                    const nameInp = body.querySelector("[data-edit-cust-name]");
+                    const cName = nameInp.value.trim();
                     if (!cName) {
-                        frappe.msgprint("Ingresa el nombre del cliente.");
+                        frappe.msgprint("Ingresa el nombre del cliente para continuar.");
+                        nameInp.focus();
                         return;
                     }
-                    const res = await frappe.call({
-                        method: "restaurant.pos.save_customer_with_rtn",
-                        args: {
-                            customer_id: editingCustomer.name,
-                            customer_name: cName,
-                            tax_id: body.querySelector("[data-edit-cust-rtn]").value.trim(),
-                            address: body.querySelector("[data-edit-cust-address]").value.trim(),
-                            email_id: body.querySelector("[data-edit-cust-email]").value.trim(),
-                            mobile_no: body.querySelector("[data-edit-cust-phone]").value.trim(),
-                        },
-                    });
-                    const saved = res.message;
-                    const idx = customers.findIndex(c => c.name === saved.name);
-                    if (idx >= 0) customers[idx] = saved;
-                    backdrop.remove();
-                    await selectCustomer(saved);
+                    const prevLabel = saveCustBtn.textContent;
+                    saveCustBtn.disabled = true;
+                    saveCustBtn.textContent = "Guardando…";
+                    try {
+                        const res = await frappe.call({
+                            method: "restaurant.pos.save_customer_with_rtn",
+                            args: {
+                                customer_id: editingCustomer.name,
+                                customer_name: cName,
+                                tax_id: body.querySelector("[data-edit-cust-rtn]").value.trim(),
+                                address: body.querySelector("[data-edit-cust-address]").value.trim(),
+                                email_id: body.querySelector("[data-edit-cust-email]").value.trim(),
+                                mobile_no: body.querySelector("[data-edit-cust-phone]").value.trim(),
+                            },
+                            freeze: true,
+                            freeze_message: "Guardando datos del cliente...",
+                        });
+                        const saved = res.message;
+                        const idx = customers.findIndex(c => c.name === saved.name);
+                        if (idx >= 0) customers[idx] = saved;
+                        backdrop.remove();
+                        await selectCustomer(saved);
+                    } finally {
+                        if (saveCustBtn.isConnected) {
+                            saveCustBtn.disabled = false;
+                            saveCustBtn.textContent = prevLabel;
+                        }
+                    }
                 });
                 return;
             }

@@ -438,8 +438,8 @@ class LeafRestaurantKDS {
 
         return `
             <div class="rkds-customer-status-screen">
-                <button type="button" class="rkds-customer-status-back" data-kds-action="open-hub" title="Volver a Kitchen Display">
-                    ← Kitchen Display
+                <button type="button" class="rkds-customer-status-back" data-kds-action="open-hub" title="Volver a pantallas de preparación">
+                    ← Pantallas de preparación
                 </button>
 
                 <section class="rkds-customer-col is-almost-ready">
@@ -518,7 +518,7 @@ class LeafRestaurantKDS {
                             <span>Regresar a etapa anterior</span>
                         </button>
                     `}
-                    <button type="button" class="rkds-top-btn is-close" data-kds-action="open-hub" title="Cerrar monitor y volver a Kitchen Display">
+                    <button type="button" class="rkds-top-btn is-close" data-kds-action="open-hub" title="Cerrar monitor y volver a pantallas de preparación">
                         <span>Cerrar</span>
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -829,7 +829,7 @@ class LeafRestaurantKDS {
             if (refresh) await this.refreshOrders({silent:true});
             return true;
         } catch (error) {
-            frappe.show_alert({message:"No se pudo guardar el cambio. Revisa el mensaje y vuelve a intentarlo.",indicator:"red"});
+            frappe.show_alert({message:"No se pudo actualizar el pedido en cocina. Verifica tu conexión y vuelve a pulsar la tarjeta.",indicator:"red"});
             return false;
         } finally {
             this.mutating=false;

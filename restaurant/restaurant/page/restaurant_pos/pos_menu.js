@@ -92,7 +92,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                     <polyline points="15 18 9 12 15 6"/>
                                 </svg>
                             </span>
-                            <span>Backend</span>
+                            <span>Panel administrativo</span>
                         </button>
                         ` : ""}
 
