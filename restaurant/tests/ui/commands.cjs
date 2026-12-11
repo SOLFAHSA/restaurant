@@ -26,7 +26,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
         const api = args => page.evaluate(async args => {
-            const response = await frappe.call({ method: "restaurant.commands.get_commands", args });
+            const response = await frappe.call({ method: "restaurant.pos_settings.commands.get_commands", args });
             return response.message.items;
         }, args);
         const modal = () => page.locator(".modal:visible").last();

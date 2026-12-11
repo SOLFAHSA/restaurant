@@ -10,7 +10,8 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import now_datetime, today
 
-from restaurant import kds, pos, pos_context
+from restaurant import pos, pos_context
+from restaurant.kitchen import kds
 from restaurant.tests.fixtures import make_preparation_stage
 
 

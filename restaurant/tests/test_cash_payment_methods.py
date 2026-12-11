@@ -10,7 +10,7 @@ from restaurant.cash.payment_methods import (
     get_cash_modes_of_payment,
     resolve_cash_mode_of_payment,
 )
-from restaurant.cash_count import _classify_payment_method
+from restaurant.cash.cash_count import _classify_payment_method
 
 
 class TestCashPaymentMethods(FrappeTestCase):

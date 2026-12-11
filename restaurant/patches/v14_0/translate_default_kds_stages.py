@@ -7,7 +7,7 @@ their identity, so screens and orders that use them are not affected.
 
 import frappe
 
-from restaurant.kds_setup import DEFAULT_DISPLAY_NAME, DEFAULT_STAGES
+from restaurant.kitchen.kds_setup import DEFAULT_DISPLAY_NAME, DEFAULT_STAGES
 
 STAGE = "Restaurant Preparation Stage"
 DISPLAY = "Restaurant Preparation Display"

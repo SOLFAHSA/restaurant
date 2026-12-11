@@ -235,8 +235,8 @@ def _serialize_order(doc, serial_ctx=None):
 
 def _get_areas_with_live_tables(branch=None, company=None):
     """Return active Restaurant Areas with floor map elements and live table order status."""
-    from restaurant.table_management import parse_area_layout
-    from restaurant.location import get_area_occupancy_level
+    from restaurant.tables.table_management import parse_area_layout
+    from restaurant.tables.location import get_area_occupancy_level
 
     if not frappe.has_permission("Restaurant Area", "read"):
         return []

@@ -5,7 +5,7 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_area_occupancy_level
+from restaurant.tables.location import get_area_occupancy_level
 from restaurant.orders.serialization import _get_areas_with_live_tables
 
 

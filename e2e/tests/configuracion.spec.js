@@ -79,8 +79,9 @@ test.describe.serial("Parte A-1: configuración del restaurante (administrador)"
         await expect(field(dialog, "assignment_mode")).not.toHaveValue("__new__");
         await dialog.locator(".btn-primary", { hasText: "Asignar a esta ubicación" }).click();
         await expect(dialog).toBeHidden();
-        // Bootstrap fades the dialog out; until it is gone it still covers the map.
+        // Bootstrap fades the dialog and its dark backdrop out; until both are gone they still cover the map.
         await expect(page.locator(".modal:visible")).toHaveCount(0);
+        await expect(page.locator(".modal-backdrop")).toHaveCount(0);
 
         // Drag the table like a user: grab its lower edge, because its centre holds the "Mesa 1" button.
         const element = page.locator('[data-role="canvas"] [data-element-id]').last();
@@ -183,11 +184,11 @@ test.describe.serial("Parte A-1: configuración del restaurante (administrador)"
         await expect(waiter.locator('[data-kds-action="new-display"]')).toHaveCount(0);
 
         // What must not happen: a direct call still cannot create an area or a station.
-        const area = await postMethod(waiter, "restaurant.location.save_location", {
+        const area = await postMethod(waiter, "restaurant.tables.location.save_location", {
             document: JSON.stringify({ doctype: "Restaurant Area", area_name: `${RUN} Prohibida`, branch: BRANCH, capacity: 5 }),
         });
         expect(area.status(), "El servidor rechaza al mesero por permisos").toBe(403);
-        const station = await postMethod(waiter, "restaurant.commands.save_command", {
+        const station = await postMethod(waiter, "restaurant.pos_settings.commands.save_command", {
             document: JSON.stringify({ doctype: "Restaurant Command", command_name: `${RUN} Prohibida`, branch: BRANCH, groups: [{ item_group: ITEM_GROUP }] }),
         });
         expect(station.status(), "El servidor rechaza al mesero por permisos").toBe(403);

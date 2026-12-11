@@ -6,7 +6,7 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_editor_context, save_location
+from restaurant.tables.location import get_editor_context, save_location
 
 
 class TestRestaurantArea(FrappeTestCase):

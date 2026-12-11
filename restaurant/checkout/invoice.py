@@ -240,7 +240,7 @@ def pay_and_invoice_order(
             "cost_center": cost_center,
         })
 
-    from restaurant.gift_certificates import GIFT_CERT_MOP_NAME
+    from restaurant.checkout.gift_certificates import GIFT_CERT_MOP_NAME
 
     enabled_mops = {row.mode_of_payment for row in prof_doc.payments if row.mode_of_payment}
     parsed_payments = frappe.parse_json(payments) if isinstance(payments, str) else payments
@@ -264,7 +264,7 @@ def pay_and_invoice_order(
                 })
     certificate = None
     if gift_card_code or flt(gift_card_amount):
-        from restaurant.gift_certificates import get_certificate_for_redemption
+        from restaurant.checkout.gift_certificates import get_certificate_for_redemption
 
         certificate = get_certificate_for_redemption(gift_card_code, company)
 
@@ -406,7 +406,7 @@ def pay_and_invoice_order(
     _approve_checkout_discounts(si, doc, prof_doc, supervisor_user, supervisor_pin, reason)
     grand_total = flt(si.grand_total, 2)
     if certificate:
-        from restaurant.gift_certificates import apply_certificate
+        from restaurant.checkout.gift_certificates import apply_certificate
 
         apply_certificate(si, certificate, gift_card_amount)
     expected_paid_due = flt(si.rounded_total if not cint(si.disable_rounded_total) else grand_total, 2)
@@ -453,7 +453,7 @@ def pay_and_invoice_order(
     if invoice_finalized:
         _sync_order_totals_from_invoice(doc, si)
 
-    from restaurant.sar_format import format_lempiras_in_words
+    from restaurant.checkout.sar_format import format_lempiras_in_words
 
     return {
         "order": _serialize_order(doc),

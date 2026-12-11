@@ -1,4 +1,4 @@
-// Read-only dashboard: every number comes from restaurant.dashboard.get_dashboard_data.
+// Read-only dashboard: every number comes from restaurant.reports.dashboard.get_dashboard_data.
 frappe.pages["restaurant-dashboard"].on_page_load = function (wrapper) {
     wrapper.restaurant_dashboard = new RestaurantDashboardPage(wrapper);
 };
@@ -170,7 +170,7 @@ class RestaurantDashboardPage {
         status.textContent = "Actualizando…";
         try {
             const response = await frappe.call({
-                method: "restaurant.dashboard.get_dashboard_data",
+                method: "restaurant.reports.dashboard.get_dashboard_data",
                 args: { company: this.companyField.get_value() || null },
             });
             if (requestId !== this.requestId) return;

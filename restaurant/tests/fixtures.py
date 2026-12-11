@@ -12,7 +12,7 @@ classes roll back their own transactions.
 import frappe
 from frappe.utils import add_days, flt, nowdate
 
-from restaurant.kds_setup import DEFAULT_STAGES
+from restaurant.kitchen.kds_setup import DEFAULT_STAGES
 
 QA_CUSTOMER = "Consumidor Final"
 QA_POS_PROFILE = "QA Restaurante"

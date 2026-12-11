@@ -354,7 +354,7 @@ def split_account(order_name, split_items, new_order_name=None, expected_modifie
         selected, remaining = _split_drafts(source, selection, new_order_name)
         if not remaining.items:
             frappe.throw(_("Ambas cuentas deben conservar al menos un platillo. Para mover toda la cuenta, utiliza Transferir."))
-        from restaurant.order_kds import capture_order_kds, remap_order_kds
+        from restaurant.kitchen.order_kds import capture_order_kds, remap_order_kds
         snapshot = capture_order_kds(source)
         selected.insert()
         mapping = _row_mapping(source, selected, selection)
@@ -453,7 +453,7 @@ def transfer_account(order_name, target_table=None, target_order=None, expected_
                 }
             else:
                 return split_account(source_name, split_items, clean_new_name, expected_modified)
-        from restaurant.order_kds import capture_order_kds, remap_order_kds
+        from restaurant.kitchen.order_kds import capture_order_kds, remap_order_kds
         snapshot = capture_order_kds(source)
         if target:
             capture_order_kds(target)

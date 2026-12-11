@@ -43,7 +43,7 @@ class RestaurantItemEditor {
 
     async call(method, args) {
         const response = await frappe.call({
-            method: `restaurant.item_configuration.${method}`,
+            method: `restaurant.catalog.item_configuration.${method}`,
             args,
             freeze: true,
             freeze_message: "Procesando configuración del platillo…",
@@ -61,7 +61,7 @@ class RestaurantItemEditor {
         }
         try {
             const response = await frappe.call({
-                method: "restaurant.item_configuration.get_configuration",
+                method: "restaurant.catalog.item_configuration.get_configuration",
                 args: { item_code: itemCode },
             });
             if (requestId !== this.requestId || this.frm.doc.name !== itemCode) return;

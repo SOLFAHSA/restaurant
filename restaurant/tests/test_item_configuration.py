@@ -8,7 +8,7 @@ from restaurant.tests.fixtures import get_test_tax_account, item_tax_rows
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.item_configuration import (
+from restaurant.catalog.item_configuration import (
     get_configuration,
     get_kitchen_recipes,
     save_option_group,

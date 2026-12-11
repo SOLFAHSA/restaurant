@@ -5,8 +5,8 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_locations
-from restaurant.table_management import get_map_context
+from restaurant.tables.location import get_locations
+from restaurant.tables.table_management import get_map_context
 
 
 class TestRestaurantAreaList(FrappeTestCase):

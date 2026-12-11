@@ -55,7 +55,7 @@ def _start_measurement(ticket_key, display, order, started_at):
 @never_blocks_kitchen
 def record_kitchen_send(order, sent_items):
     """Start timing only displays with items actually sent in this preparation batch (their branch included)."""
-    from restaurant import kds
+    from restaurant.kitchen import kds
 
     for display in kds._enabled_displays():
         base_key = kds.ticket_name(display["name"], order.name)

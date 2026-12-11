@@ -10,7 +10,7 @@ from frappe.utils import cint, now_datetime
 
 def capture_order_kds(doc):
     """Freeze virtual screen state while the caller holds the order lock."""
-    from restaurant import kds
+    from restaurant.kitchen import kds
 
     doc.check_permission("read")
     doc.check_permission("write")
@@ -42,7 +42,7 @@ def capture_order_kds(doc):
 
 def _normalize_subset(ticket, active_names, marked_names):
     """Advance a partition that now contains only already-marked dishes."""
-    from restaurant.kds import _parse_list
+    from restaurant.kitchen.kds import _parse_list
 
     stages = _parse_list(ticket.stages_json)
     if (
@@ -60,8 +60,8 @@ def _normalize_subset(ticket, active_names, marked_names):
 
 def _normalize_source(doc):
     """Normalize remaining batches without deleting moved-row history."""
-    from restaurant import kds
-    from restaurant.kitchen_timing import abandon_pending_measurement
+    from restaurant.kitchen import kds
+    from restaurant.kitchen.kitchen_timing import abandon_pending_measurement
 
     records = frappe.db.get_values(
         kds.TICKET, {"restaurant_order": doc.name}, ["name"], as_dict=True, for_update=True,
@@ -87,8 +87,8 @@ def remap_order_kds(snapshot, target_doc, row_mapping):
     The caller locks both orders, captures both sides before their changes,
     saves their rows, and commits the complete operation as one transaction.
     """
-    from restaurant import kds
-    from restaurant.kitchen_timing import copy_pending_measurement
+    from restaurant.kitchen import kds
+    from restaurant.kitchen.kitchen_timing import copy_pending_measurement
 
     target_doc.check_permission("read")
     target_doc.check_permission("write")

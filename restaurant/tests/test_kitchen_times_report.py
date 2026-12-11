@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import frappe
 
-from restaurant import kitchen_timing
+from restaurant.kitchen import kitchen_timing
 from restaurant.restaurant.report.tiempos_de_cocina import tiempos_de_cocina as report
 
 
@@ -40,7 +40,7 @@ class TestKitchenTimesReport(TestCase):
             {"active_item_names": ["NEW"], "stage_index": 0, "completed_at": None},
         ]
         with (
-            patch("restaurant.kds", kds, create=True),
+            patch("restaurant.kitchen.kds", kds, create=True),
             patch.object(kitchen_timing, "_start_measurement") as start,
         ):
             kitchen_timing.record_kitchen_send(order, {"NEW"})

@@ -2,7 +2,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.password import set_encrypted_password
 
-from restaurant.kds import get_kds_state
+from restaurant.kitchen.kds import get_kds_state
 from restaurant.pos import (
     cancel_pos_order,
     cancel_sent_order_item,

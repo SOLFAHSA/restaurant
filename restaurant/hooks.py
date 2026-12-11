@@ -21,8 +21,8 @@ app_include_js = [
 # Expose Honduras SAR ticket helpers to Jinja print formats and templates
 jinja = {
     "methods": [
-        "restaurant.sar_format.get_sar_ticket_context",
-        "restaurant.sar_format.format_lempiras_in_words",
+        "restaurant.checkout.sar_format.get_sar_ticket_context",
+        "restaurant.checkout.sar_format.format_lempiras_in_words",
     ]
 }
 
@@ -72,8 +72,8 @@ doctype_js = {"Item": "public/js/item_restaurant.js"}
 doctype_list_js = {"Item": "public/js/item_restaurant_list.js"}
 doc_events = {
     "Item": {
-        "validate": "restaurant.item_configuration.validate_item",
-        "on_update": "restaurant.item_configuration.sync_recipe_bundle_status",
+        "validate": "restaurant.catalog.item_configuration.validate_item",
+        "on_update": "restaurant.catalog.item_configuration.sync_recipe_bundle_status",
     },
     "POS Profile": {
         "validate": [
@@ -82,16 +82,16 @@ doc_events = {
         ],
     },
     "Product Bundle": {
-        "validate": "restaurant.item_configuration.validate_managed_bundle",
-        "on_trash": "restaurant.item_configuration.prevent_managed_recipe_deletion",
+        "validate": "restaurant.catalog.item_configuration.validate_managed_bundle",
+        "on_trash": "restaurant.catalog.item_configuration.prevent_managed_recipe_deletion",
     },
     "Restaurant Order": {
-        "after_insert": "restaurant.kds.publish_kds_realtime_update",
-        "on_update": "restaurant.kds.publish_kds_realtime_update",
-        "on_trash": "restaurant.kds.publish_kds_realtime_update",
+        "after_insert": "restaurant.kitchen.kds.publish_kds_realtime_update",
+        "on_update": "restaurant.kitchen.kds.publish_kds_realtime_update",
+        "on_trash": "restaurant.kitchen.kds.publish_kds_realtime_update",
     },
     "Sales Invoice": {
-        "on_cancel": "restaurant.invoice_events.reopen_order_after_invoice_cancel",
+        "on_cancel": "restaurant.checkout.invoice_events.reopen_order_after_invoice_cancel",
         "validate": [
             "restaurant.pos.validate_restaurant_invoice_stock",
         ],

@@ -9,7 +9,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from PIL import Image
 
-from restaurant.commands import get_commands, get_editor_context, save_command
+from restaurant.pos_settings.commands import get_commands, get_editor_context, save_command
 from restaurant.orders.service import _dispatch_station_print_jobs, _station_ticket_text
 from restaurant.patches.v14_0 import simplify_command_print_modes
 from restaurant.pos_settings.stations import (

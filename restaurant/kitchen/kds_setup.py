@@ -14,7 +14,7 @@ DEFAULT_DISPLAY_NAME = "Pantalla de cocina"
 
 def ensure_default_display():
     """Seed a first screen without changing existing configuration or orders."""
-    from restaurant.kds import DISPLAY, STAGE, save_display
+    from restaurant.kitchen.kds import DISPLAY, STAGE, save_display
 
     frappe.only_for("System Manager")
     if not frappe.db.get_value("DocType", DISPLAY, "name", for_update=True):

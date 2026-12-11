@@ -62,7 +62,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         let secondDismissed = false;
         let secondMarks = 0;
         const marks = [];
-        await page.route("**/api/method/restaurant.kds.*", async route => {
+        await page.route("**/api/method/restaurant.kitchen.kds.*", async route => {
             const method = new URL(route.request().url()).pathname.split(".").pop();
             if (method === "get_kds_state") {
                 const order = {name: "QA-ORDER", ticket_name: "QA-TICKET", order_name: "Mesa 7", table_label: "7", guests: 2, service_type: "Comer en el local", stage_index: index, stages,

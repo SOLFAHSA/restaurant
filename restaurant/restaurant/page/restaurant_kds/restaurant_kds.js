@@ -211,7 +211,7 @@ class LeafRestaurantKDS {
         this.refreshPending = false;
         try {
             const res = await frappe.call({
-                method: "restaurant.kds.get_kds_state",
+                method: "restaurant.kitchen.kds.get_kds_state",
                 args: {
                     station: this.selectedStation,
                     display_name: this.selectedDisplay,
@@ -895,7 +895,7 @@ class LeafRestaurantKDS {
         this.mutating = true;
         this.shell.classList.add("is-updating");
         try {
-            await frappe.call({method:`restaurant.kds.${method}`,type:"POST",args});
+            await frappe.call({method:`restaurant.kitchen.kds.${method}`,type:"POST",args});
             if (refresh) await this.refreshOrders({silent:true});
             return true;
         } catch (error) {

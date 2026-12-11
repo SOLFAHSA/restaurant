@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, get_datetime, now_datetime, nowdate, nowtime
 
-from restaurant.item_configuration import get_kitchen_recipes
+from restaurant.catalog.item_configuration import get_kitchen_recipes
 from restaurant.orders.serialization import (
     _get_areas_with_live_tables,
     _load_orders_batch,
@@ -437,7 +437,7 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
         doc.kds_status = "En preparación"
     doc.save()
     if sent_items:
-        from restaurant.kitchen_timing import record_kitchen_send
+        from restaurant.kitchen.kitchen_timing import record_kitchen_send
 
         record_kitchen_send(doc, sent_items)
     sent_at_str = f"{nowdate()} {nowtime()[:8]}"

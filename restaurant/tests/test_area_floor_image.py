@@ -7,9 +7,9 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from PIL import Image
 
-from restaurant.location import get_editor_context, save_location
+from restaurant.tables.location import get_editor_context, save_location
 from restaurant.orders.serialization import _get_areas_with_live_tables
-from restaurant.table_management import get_map_context, save_area_map
+from restaurant.tables.table_management import get_map_context, save_area_map
 
 
 def make_png_bytes():

@@ -16,7 +16,7 @@ def reopen_order_after_invoice_cancel(invoice, method=None):
     if not order or order.company != invoice.company or order.sales_invoice != invoice.name:
         return
 
-    from restaurant.kds import publish_kds_realtime_update
+    from restaurant.kitchen.kds import publish_kds_realtime_update
     from restaurant.orders.validation import sync_table_status_for_order
 
     updates = {"sales_invoice": None, "cai": None, "due_date_cai": None}

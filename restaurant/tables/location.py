@@ -16,7 +16,7 @@ from restaurant.utils import (
     validate_image_upload,
 )
 
-from restaurant.table_management import (
+from restaurant.tables.table_management import (
     ALLOWED_BACKGROUNDS,
     CUSTOM_IMAGE_BACKGROUND,
     get_area_tables_list,

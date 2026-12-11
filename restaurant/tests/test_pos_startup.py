@@ -7,7 +7,7 @@ import frappe
 from frappe.desk.desk_page import get as get_page
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.kds import get_kds_state
+from restaurant.kitchen.kds import get_kds_state
 from restaurant.pos import (
     _require_pos_user,
     get_pos_bootstrap,
@@ -155,7 +155,7 @@ class TestPosStartup(FrappeTestCase):
             "Restablecer",
             "Regresar a etapa anterior",
             'data-kds-action="toggle-item"',
-            '"restaurant.kds.get_kds_state"',
+            '"restaurant.kitchen.kds.get_kds_state"',
             '"toggle_item"',
             '"dismiss_ticket"',
             '"save_display"',
