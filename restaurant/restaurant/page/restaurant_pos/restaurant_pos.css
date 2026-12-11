@@ -4080,3 +4080,9 @@
     opacity: 0.45;
     cursor: not-allowed;
 }
+
+.rpos-info-footer-btn {
+    min-width: 170px;
+    min-height: 46px;
+    font-size: 15px;
+}

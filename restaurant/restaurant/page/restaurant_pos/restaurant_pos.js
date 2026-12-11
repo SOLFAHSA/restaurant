@@ -859,6 +859,26 @@ class LeafRestaurantPOS {
 
         this.bindEvents();
         this.bindSplitEvents();
+        this.fitOrderPageToScreen();
+    }
+
+    // Show as many orders per page as the screen can hold, so the list has no empty space below.
+    fitOrderPageToScreen() {
+        if (!this.orderPageResizeBound) {
+            this.orderPageResizeBound = true;
+            window.addEventListener("resize", frappe.utils.debounce(() => {
+                if (this.activeTab === "Órdenes") this.fitOrderPageToScreen();
+            }, 200));
+        }
+        const list = this.shell.querySelector(".rpos-orders-list");
+        const row = list?.querySelector(".rpos-order-row");
+        if (!list || !row) return;
+        const fitting = Math.max(5, Math.floor(list.clientHeight / row.offsetHeight));
+        if (fitting === this.orderPageSize) return;
+        const firstShown = ((this.orderPage || 1) - 1) * (this.orderPageSize || 14);
+        this.orderPageSize = fitting;
+        this.orderPage = Math.floor(firstShown / fitting) + 1;
+        this.render();
     }
 
     renderActiveView() {
@@ -1515,7 +1535,7 @@ class LeafRestaurantPOS {
                                         <div class="rpos-ord-badges">
                                             <span class="rpos-service-pill" data-service="${this.escape(ord.service_type)}">${this.escape(ord.service_type)}</span>
                                             ${ord.table_label ? `<span class="rpos-table-badge">Mesa ${this.escape(ord.table_label)}</span>` : ""}
-                                            ${(ord.service_type === "Entrega" && custAddr) ? `<span class="rpos-ord-address">${this.escape(custAddr)}</span>` : ""}
+                                            ${(!ord.table_label && custAddr) ? `<span class="rpos-ord-address">${this.escape(custAddr)}</span>` : ""}
                                         </div>
                                     </div>
                                     <div class="rpos-ord-col-extra">
@@ -5115,8 +5135,8 @@ class LeafRestaurantPOS {
                 </div>
             `,
             `
-                <button type="button" class="rpos-btn-primary" data-modal-close>Cerrar</button>
-                ${canEdit ? `<button type="button" class="rpos-btn-secondary" data-product-edit>Editar</button>` : ""}
+                <button type="button" class="rpos-btn-primary rpos-info-footer-btn" data-modal-close>Cerrar</button>
+                ${canEdit ? `<button type="button" class="rpos-btn-secondary rpos-info-footer-btn" data-product-edit>Editar</button>` : ""}
             `,
             "760px"
         );
