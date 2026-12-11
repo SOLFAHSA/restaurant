@@ -38,14 +38,14 @@ def validate_bool_flag(value, label, allow_none=False):
 	return int(value)
 
 
-def check_readable_link(doctype, name):
+def check_readable_link(doctype, name, message=None):
 	"""Verify read/select and User Permission access to a linked document."""
 	doc = frappe.get_doc(doctype, name)
 	allowed = frappe.has_permission(doctype, "read", doc=doc)
-	if doctype in ("Branch", "Employee"):
+	if doctype in ("Branch", "Employee", "Company"):
 		allowed = allowed or frappe.has_permission(doctype, "select", doc=doc)
 	if not allowed or not frappe.permissions.has_user_permission(doc):
-		frappe.throw(_("No tienes permiso para seleccionar ese registro."), frappe.PermissionError)
+		frappe.throw(message or _("No tienes permiso para seleccionar ese registro."), frappe.PermissionError)
 	return doc
 
 

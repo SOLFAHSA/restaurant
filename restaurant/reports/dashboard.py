@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, now_datetime, time_diff_in_seconds
 
-from restaurant.utils import MANAGER_ROLES
+from restaurant.utils import MANAGER_ROLES, check_readable_link
 
 KITCHEN_STATES = ("En preparación", "Listo")
 DELAYED_KITCHEN_MINUTES = 20
@@ -67,8 +67,7 @@ def _resolve_company(company):
         frappe.throw(_("Configura una compañía predeterminada para ver el dashboard."))
     if not frappe.db.exists("Company", company):
         frappe.throw(_("La compañía {0} no existe.").format(company))
-    if not frappe.has_permission("Company", "read", company):
-        frappe.throw(_("No tienes permiso para ver la compañía {0}.").format(company), frappe.PermissionError)
+    check_readable_link("Company", company, _("No tienes permiso para ver la compañía {0}.").format(company))
     return company
 
 

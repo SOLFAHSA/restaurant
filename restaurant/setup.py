@@ -13,9 +13,10 @@ def ensure_restaurant_roles():
 
 
 # Link targets each role may pick in a field without opening the record.
-# Supervisors also pick POS Profiles for kitchen displays and the Currency of cash denominations.
+# Supervisors also pick POS Profiles for kitchen displays, the Currency of cash denominations
+# and, in the Restaurant reports, the Company filter and the UOM column of product sales.
 LINK_SELECT_DOCTYPES = {
-    "Restaurant Manager": ("Branch", "Employee", "Item Group", "POS Profile", "Currency"),
+    "Restaurant Manager": ("Branch", "Employee", "Item Group", "POS Profile", "Currency", "Company", "UOM"),
     "Restaurant User": ("Branch", "Employee", "Item Group"),
 }
 
