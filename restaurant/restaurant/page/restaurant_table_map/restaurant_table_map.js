@@ -406,29 +406,40 @@ class RestaurantTableMapPage {
 			})),
 		];
 
-		const dialog = new frappe.ui.Dialog({
+		const initialValue = currentTable ? currentTable.name : (availableTables[0]?.name || "__new__");
+		const initialTable = this.tableByName(initialValue);
+		let dialog = null;
+		dialog = new frappe.ui.Dialog({
 			title: currentTable ? `Mesa asignada: Mesa ${currentTable.table_number}` : "Asignar mesa al plano",
 			fields: [
 				{
 					fieldname: "assignment_mode",
 					fieldtype: "Select",
 					label: "Seleccionar mesa del área o crear nueva",
-					options: optionsList.map((o) => o.value).join("\n"),
-					default: currentTable ? currentTable.name : (availableTables[0]?.name || "__new__"),
+					// Frappe's Select shows each label and keeps its value, so the default really selects the table.
+					options: optionsList,
+					default: initialValue,
 					reqd: 1,
+					onchange: () => {
+						if (!dialog) return;
+						const chosen = this.tableByName(dialog.get_value("assignment_mode"));
+						dialog.set_value("table_number", chosen ? chosen.table_number : nextNumber);
+						dialog.set_value("seats", chosen ? chosen.seats : 4);
+						dialog.set_value("status", chosen ? chosen.status : "Disponible");
+					},
 				},
 				{
 					fieldname: "table_number",
 					fieldtype: "Data",
 					label: "Número o código de mesa",
-					default: currentTable ? currentTable.table_number : nextNumber,
+					default: initialTable ? initialTable.table_number : nextNumber,
 					reqd: 1,
 				},
 				{
 					fieldname: "seats",
 					fieldtype: "Int",
 					label: "Capacidad (asientos)",
-					default: currentTable ? currentTable.seats : 4,
+					default: initialTable ? initialTable.seats : 4,
 					reqd: 1,
 				},
 				{
@@ -436,7 +447,7 @@ class RestaurantTableMapPage {
 					fieldtype: "Select",
 					label: "Estado operativo",
 					options: "Disponible\nOcupada\nReservada\nInactiva",
-					default: currentTable ? currentTable.status : "Disponible",
+					default: initialTable ? initialTable.status : "Disponible",
 					reqd: 1,
 				},
 			],
@@ -498,28 +509,6 @@ class RestaurantTableMapPage {
 			},
 		});
 
-		const selectField = dialog.fields_dict.assignment_mode;
-		if (selectField && selectField.$input) {
-			selectField.$input.empty();
-			for (const opt of optionsList) {
-				selectField.$input.append($("<option>", { value: opt.value, text: opt.label }));
-			}
-			const initialValue = currentTable ? currentTable.name : (availableTables[0]?.name || "__new__");
-			selectField.set_value(initialValue);
-			selectField.$input.on("change", () => {
-				const chosen = this.tableByName(selectField.get_value());
-				if (chosen) {
-					dialog.set_value("table_number", chosen.table_number);
-					dialog.set_value("seats", chosen.seats);
-					dialog.set_value("status", chosen.status);
-				} else {
-					dialog.set_value("table_number", String(this.tables.length + 1));
-					dialog.set_value("seats", 4);
-					dialog.set_value("status", "Disponible");
-				}
-			});
-			selectField.$input.trigger("change");
-		}
 		dialog.show();
 	}
 

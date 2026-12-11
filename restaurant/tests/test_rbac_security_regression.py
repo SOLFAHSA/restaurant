@@ -105,6 +105,21 @@ class TestRBACSecurityRegression(FrappeTestCase):
             self.assertFalse(frappe.has_permission(doctype, "create"), f"{doctype} must not be creatable by Restaurant User")
             self.assertFalse(frappe.has_permission(doctype, "delete"), f"{doctype} must not be deletable by Restaurant User")
 
+    def test_manager_can_pick_pos_profile_and_currency(self):
+        # Given a supervisor who configures kitchen displays and cash denominations, and a waiter who does not,
+        # When each one looks up POS Profiles and Currencies,
+        # Then only the supervisor may select them, and neither may change them.
+        manager = self._make_user("qa-manager-pos", ["Restaurant Manager"])
+        waiter = self._make_user("qa-waiter-pos", ["Restaurant User"])
+        frappe.set_user(manager)
+        self.assertTrue(frappe.has_permission("POS Profile", "select"))
+        self.assertFalse(frappe.has_permission("POS Profile", "read"))
+        self.assertFalse(frappe.has_permission("POS Profile", "write"))
+        self.assertTrue(frappe.has_permission("Currency", "select"))
+        self.assertFalse(frappe.has_permission("Currency", "write"))
+        frappe.set_user(waiter)
+        self.assertFalse(frappe.has_permission("POS Profile", "select"))
+
     def test_inactive_table_rejected_on_order(self):
         _area, inactive_table = self._make_area_and_table("Inactiva")
         item_code = self._make_item(100.0)

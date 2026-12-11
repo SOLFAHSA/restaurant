@@ -74,3 +74,16 @@ class TestPosCatalogPrices(FrappeTestCase):
         frappe.db.set_value("Item", self.item, "restaurant_pos_visible", 0)
         _categories, items = _get_catalog_for_pos(self.selling_list)
         self.assertNotIn(self.item, [row["item_code"] for row in items])
+
+    def test_catalog_tells_whether_the_product_keeps_stock(self):
+        # Given a sale product without stock and one that keeps stock,
+        # When the POS loads its catalog,
+        # Then each product says whether it keeps stock, so the product information can ask ERPNext for it.
+        frappe.db.set_value("Item", self.item, "is_stock_item", 0)
+        _categories, items = _get_catalog_for_pos(self.selling_list)
+        row = next(row for row in items if row["item_code"] == self.item)
+        self.assertEqual(row["is_stock_item"], 0)
+        frappe.db.set_value("Item", self.item, "is_stock_item", 1)
+        _categories, items = _get_catalog_for_pos(self.selling_list)
+        row = next(row for row in items if row["item_code"] == self.item)
+        self.assertEqual(row["is_stock_item"], 1)

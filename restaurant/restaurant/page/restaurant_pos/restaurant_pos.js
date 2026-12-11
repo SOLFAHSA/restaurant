@@ -859,6 +859,26 @@ class LeafRestaurantPOS {
 
         this.bindEvents();
         this.bindSplitEvents();
+        this.fitOrderPageToScreen();
+    }
+
+    // Show as many orders per page as the screen can hold, so the list has no empty space below.
+    fitOrderPageToScreen() {
+        if (!this.orderPageResizeBound) {
+            this.orderPageResizeBound = true;
+            window.addEventListener("resize", frappe.utils.debounce(() => {
+                if (this.activeTab === "Órdenes") this.fitOrderPageToScreen();
+            }, 200));
+        }
+        const list = this.shell.querySelector(".rpos-orders-list");
+        const row = list?.querySelector(".rpos-order-row");
+        if (!list || !row) return;
+        const fitting = Math.max(5, Math.floor(list.clientHeight / row.offsetHeight));
+        if (fitting === this.orderPageSize) return;
+        const firstShown = ((this.orderPage || 1) - 1) * (this.orderPageSize || 14);
+        this.orderPageSize = fitting;
+        this.orderPage = Math.floor(firstShown / fitting) + 1;
+        this.render();
     }
 
     renderActiveView() {
@@ -1454,7 +1474,7 @@ class LeafRestaurantPOS {
         const activeOrderKey = this.selectedOrderPreviewName || (this.currentOrder?.name || "__DRAFT__");
 
         return `
-            <div class="rpos-orders-view">
+            <div class="rpos-orders-view ${selectedOrd ? "" : "is-list-only"}">
                 <div class="rpos-orders-main">
                     <div class="rpos-orders-toolbar">
                         <div class="rpos-orders-search-group">
@@ -1515,10 +1535,10 @@ class LeafRestaurantPOS {
                                         <div class="rpos-ord-badges">
                                             <span class="rpos-service-pill" data-service="${this.escape(ord.service_type)}">${this.escape(ord.service_type)}</span>
                                             ${ord.table_label ? `<span class="rpos-table-badge">Mesa ${this.escape(ord.table_label)}</span>` : ""}
-                                            ${(!ord.table_label && custAddr) ? `<span style="font-size:11.5px;color:#475569;margin-left:6px;">${this.escape(custAddr)}</span>` : ""}
+                                            ${(!ord.table_label && custAddr) ? `<span class="rpos-ord-address">${this.escape(custAddr)}</span>` : ""}
                                         </div>
                                     </div>
-                                    <div class="rpos-ord-col-extra" style="display:flex;align-items:center;gap:14px;">
+                                    <div class="rpos-ord-col-extra">
                                         ${ord.scheduled_time ? `
                                             <div style="font-size:11.5px;font-weight:700;color:#0f172a;line-height:1.25;text-align:left;">
                                                 ${schedInfo.dateLine ? `<div>${this.escape(schedInfo.dateLine)}</div>` : ""}
@@ -1547,14 +1567,14 @@ class LeafRestaurantPOS {
                                     </div>
                                     <div class="rpos-ord-col-actions">
                                         ${!ord.is_draft_row ? `
-                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="preview-precuenta" data-order="${this.escape(ord.name)}" title="Ver detalle / Pre-cuenta">i</button>
+                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="order-info" data-order="${this.escape(ord.name)}" title="Detalles de la orden">i</button>
                                             ${ord.status === "En curso" ? `
                                                 <button type="button" class="rpos-ord-act-btn is-trash" data-action="cancel-order-row" data-order="${this.escape(ord.name)}" title="Cancelar orden">
                                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 3a1 1 0 0 0-1 1v1H4a1 1 0 1 0 0 2h1v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7h1a1 1 0 1 0 0-2h-4V4a1 1 0 0 0-1-1H9zm1 2h4v1h-4V5zm-1 5a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7zm4 0a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7z"/></svg>
                                                 </button>
                                             ` : ""}
                                         ` : `
-                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="open-precuenta" title="Ver Pre-cuenta">i</button>
+                                            <button type="button" class="rpos-ord-act-btn is-info" data-action="order-info" data-order="__DRAFT__" title="Detalles de la orden">i</button>
                                             <button type="button" class="rpos-ord-act-btn is-trash" data-action="reset-draft-order" title="Limpiar orden actual">
                                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 3a1 1 0 0 0-1 1v1H4a1 1 0 1 0 0 2h1v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7h1a1 1 0 1 0 0-2h-4V4a1 1 0 0 0-1-1H9zm1 2h4v1h-4V5zm-1 5a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7zm4 0a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0v-7z"/></svg>
                                             </button>
@@ -1568,8 +1588,8 @@ class LeafRestaurantPOS {
                     </div>
                 </div>
 
-                <aside class="rpos-ticket-pane ${selectedOrd ? "" : "is-empty-preview"}">
-                    ${selectedOrd ? `
+                ${selectedOrd ? `
+                <aside class="rpos-ticket-pane">
                         <div class="rpos-ticket-header">
                             <div><strong>${this.escape(selectedOrd.order_name || "Venta directa")}</strong> ${!selectedOrd.is_draft_row ? `(${this.escape(selectedOrd.name)})` : ""}</div>
                             <div>${this.escape(selectedOrd.status)}</div>
@@ -1602,17 +1622,8 @@ class LeafRestaurantPOS {
                             ${selectedOrd.sales_invoice ? `<button type="button" class="rpos-btn-green" data-action="reprint-sar-invoice" data-invoice="${this.escape(selectedOrd.sales_invoice)}" data-order="${this.escape(selectedOrd.name)}">🖨 Factura SAR</button>` : ""}
                             <button type="button" class="rpos-btn-primary" data-action="load-selected-order" data-order="${this.escape(selectedOrd.name)}">Cargar orden</button>
                         </div>
-                    ` : `
-                        <div class="rpos-ticket-empty">
-                            <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:14px;">
-                                <circle cx="9" cy="21" r="1.6" fill="#1e293b"/>
-                                <circle cx="19" cy="21" r="1.6" fill="#1e293b"/>
-                                <path d="M2.5 3h2.8l2.4 11.5a2 2 0 0 0 2 1.5h9.8a2 2 0 0 0 1.9-1.4L23 6H6"/>
-                            </svg>
-                            <div class="rpos-ticket-empty-label">Seleccione una orden o escaneé un código QR.</div>
-                        </div>
-                    `}
                 </aside>
+                ` : ""}
             </div>
         `;
     }
@@ -1846,6 +1857,14 @@ class LeafRestaurantPOS {
             this.selectedLineIndex = -1;
             this.selectedOrderPreviewName = "";
             this.render();
+            return;
+        }
+        if (action === "order-info") {
+            const ordName = el.dataset.order;
+            const ord = ordName === "__DRAFT__"
+                ? this.currentOrder
+                : (this.bootstrap?.orders || []).find(o => o.name === ordName);
+            if (ord) this.openOrderInfoModal(ord);
             return;
         }
         if (action === "preview-precuenta") {
@@ -2168,26 +2187,58 @@ class LeafRestaurantPOS {
         }
     }
 
-    async persistCurrentOrderSilently() {
-        if (!this.currentOrder.order_name && !this.currentOrder.items.length) return true;
+    // Saves run one at a time. A change made while a save is in flight is kept on screen and sent
+    // right after it with the new version token, so quick taps never collide or lose a product.
+    persistCurrentOrderSilently() {
+        if (!this.currentOrder.order_name && !this.currentOrder.items.length) return Promise.resolve(true);
+        this.orderSavePending = true;
+        if (!this.orderSaveRunning) this.orderSaveRunning = this.drainOrderSaves();
+        return this.orderSaveRunning;
+    }
+
+    async drainOrderSaves() {
+        let saved = true;
+        try {
+            while (this.orderSavePending && saved) {
+                this.orderSavePending = false;
+                saved = await this.saveCurrentOrderOnce();
+            }
+            return saved;
+        } finally {
+            this.orderSaveRunning = null;
+        }
+    }
+
+    async saveCurrentOrderOnce() {
         const openingShift = this.bootstrap?.opening_shift?.name;
+        const localOrder = this.currentOrder;
+        const sentNames = new Set(localOrder.items.map(row => row.name).filter(Boolean));
+        const unsavedRows = localOrder.items.filter(row => !row.name);
         try {
             const res = await frappe.call({
                 method: "restaurant.pos.save_pos_order",
-                args: { order: this.currentOrder },
+                args: { order: localOrder },
             });
-            if (res.message?.order) {
-                if (this.bootstrap?.opening_shift?.name !== openingShift
-                    || (res.message.order.company && res.message.order.company !== this.bootstrap?.company?.name)) {
-                    return false;
-                }
-                this.currentOrder = res.message.order;
-                this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
-                this.upsertOrderInBootstrap(this.currentOrder);
-                this.render();
+            const saved = res.message?.order;
+            if (!saved) return false;
+            if (this.bootstrap?.opening_shift?.name !== openingShift
+                || (saved.company && saved.company !== this.bootstrap?.company?.name)) {
+                return false;
+            }
+            this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
+            this.upsertOrderInBootstrap(saved);
+            if (this.currentOrder !== localOrder) return true;
+            if (this.orderSavePending) {
+                // Keep the newer local edits; take only the server identity they need for the next save.
+                const { items: savedItems = [], ...header } = saved;
+                savedItems.filter(row => !sentNames.has(row.name))
+                    .forEach((row, index) => { if (unsavedRows[index]) unsavedRows[index].name = row.name; });
+                Object.assign(localOrder, { name: header.name, modified: header.modified, order_name: header.order_name });
                 return true;
             }
-            return false;
+            this.currentOrder = saved;
+            this.render();
+            return true;
         } catch (e) {
             frappe.show_alert({
                 message: "No se pudo guardar la cuenta en el servidor. Recarga o revisa tu conexión.",
@@ -3237,6 +3288,7 @@ class LeafRestaurantPOS {
     /* 8. Actions modal (⋮) */
     openActionsModal() {
         const guestsCount = Number(this.currentOrder.guests) || 1;
+        const selectedLine = this.currentOrder.items?.[this.selectedLineIndex];
         const backdrop = this.createModal(
             "Acciones",
             `
@@ -3289,6 +3341,12 @@ class LeafRestaurantPOS {
                         <span>Lista de precios</span>
                     </button>
                     ` : ""}
+                    <button type="button" class="rpos-action-tile" data-act-tile="product-info" ${selectedLine ? "" : "disabled title=\"Selecciona un producto de la cuenta\""}>
+                        <span class="rpos-action-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        </span>
+                        <span>Información</span>
+                    </button>
                 </div>
                 <button type="button" class="rpos-action-cancel-bar" data-act-tile="cancel">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -3314,7 +3372,7 @@ class LeafRestaurantPOS {
                 if (tile === "transfer") return this.openTransferTableModal();
                 if (tile === "customer-note") return this.openCustomerNoteModal();
                 if (tile === "pricelist") return this.openPriceListModal();
-                if (tile === "info") return this.openOrderInfoModal();
+                if (tile === "product-info") return this.openProductInfoModal(selectedLine);
                 if (tile === "cancel") return this.cancelCurrentOrder();
             });
         });
@@ -4965,24 +5023,129 @@ class LeafRestaurantPOS {
         });
     }
 
-    openOrderInfoModal() {
+    formatOrderTimestamp(creationStr) {
+        const [datePart = "", timePart = ""] = String(creationStr || "").trim().split(" ");
+        const [yyyy, mm, dd] = datePart.split("-");
+        if (!(yyyy && mm && dd)) return "Sin guardar";
+        return `${dd}/${mm}/${yyyy} ${timePart.slice(0, 8)}`.trim();
+    }
+
+    openOrderInfoModal(order = this.currentOrder) {
+        const titles = this.formatOrderRowTitles(order);
+        const stage = order.kds_status || "Sin enviar";
+        const field = (label, value) => `
+            <div class="rpos-info-field">
+                <div class="rpos-info-label">${label}</div>
+                <div class="rpos-info-value">${this.escape(value)}</div>
+            </div>
+        `;
         this.createModal(
-            "Información de la Orden y Turno",
+            `Detalles de la orden: ${this.escape(titles.title)}`,
             `
-                <div style="font-size:13.5px;line-height:1.7;">
-                    <div><strong>ID Interno:</strong> ${this.escape(this.currentOrder.name || "Sin guardar")}</div>
-                    <div><strong>Nombre de la Cuenta:</strong> ${this.escape(this.currentOrder.order_name || "N/A")}</div>
-                    <div><strong>Referencia:</strong> ${this.escape(this.currentOrder.reference_note || "N/A")}</div>
-                    <div><strong>Mesero:</strong> ${this.escape(this.currentOrder.waiter_name || "N/A")}</div>
-                    <div><strong>Cliente:</strong> ${this.escape(this.currentOrder.customer_name)} (RTN: ${this.escape(this.currentOrder.tax_id || "Sin RTN")})</div>
-                    <div><strong>Cajero en Turno:</strong> ${this.escape(this.bootstrap?.cashier?.full_name)}</div>
-                    <div><strong>Turno POS:</strong> ${this.escape(this.bootstrap?.opening_shift?.name || "N/A")}</div>
-                    <div><strong>Estado KDS:</strong> ${this.escape(this.currentOrder.kds_status)}</div>
-                </div>
+                <section class="rpos-info-card">
+                    <header class="rpos-info-card-head">
+                        <span class="rpos-info-card-title">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14l-1.5 9h-11z"/><path d="M9 11l3-7 3 7"/></svg>
+                            Información de la orden
+                        </span>
+                        <span class="rpos-info-pill" data-stage="${this.escape(stage)}">${this.escape(stage)}</span>
+                    </header>
+                    <div class="rpos-info-grid">
+                        ${field("Sesión", order.pos_opening_shift || this.bootstrap?.opening_shift?.name || "Sin turno")}
+                        ${field("Referencia de la orden", order.reference_note || "—")}
+                        ${field("Número de recibo", order.name || "Sin guardar")}
+                        ${field("Atendido por", order.waiter_name || "Sin asignar")}
+                        ${field("Hora de orden", this.formatOrderTimestamp(order.creation))}
+                        ${field("Comensales", String(Number(order.guests) || 1))}
+                    </div>
+                </section>
             `,
             `<button type="button" class="rpos-btn-secondary" data-modal-close>Cerrar</button>`,
-            "480px"
+            "620px"
         );
+    }
+
+    // Unit price split into net and ISV, mirroring recalculateLocalTotals; the invoice recalculates on the server.
+    unitTaxBreakdown(line) {
+        const rate = Number(line.rate ?? line.base_rate ?? 0);
+        const taxRate = Number(line.tax_rate ?? 0);
+        if (this.taxInclusive === true) {
+            const net = this.roundMoney(rate / (1 + taxRate / 100));
+            return { net, tax: this.roundMoney(rate - net), gross: rate, taxRate };
+        }
+        const tax = this.roundMoney(rate * taxRate / 100);
+        return { net: rate, tax, gross: this.roundMoney(rate + tax), taxRate };
+    }
+
+    async productStockHtml(item) {
+        if (!item?.is_stock_item) {
+            return item?.restaurant_recipe_enabled
+                ? "Sin inventario propio: al facturar se descuentan los componentes de su receta."
+                : "Este producto no lleva control de inventario.";
+        }
+        const warehouse = this.getActivePosProfileObj()?.warehouse;
+        if (!warehouse) return "El perfil del punto de venta no tiene almacén asignado.";
+        try {
+            const res = await frappe.call({
+                method: "erpnext.stock.get_item_details.get_bin_details",
+                args: { item_code: item.item_code, warehouse },
+            });
+            const qty = Number(res.message?.actual_qty || 0);
+            return `<span class="rpos-stock-dot ${qty > 0 ? "" : "is-empty"}" aria-hidden="true"></span>A la mano: <strong>${this.escape(qty.toLocaleString("es-HN"))}</strong> ${this.escape(item.uom || "")}`;
+        } catch (error) {
+            return "No fue posible consultar las existencias.";
+        }
+    }
+
+    async openProductInfoModal(line) {
+        if (!line) {
+            frappe.msgprint("Selecciona un producto de la cuenta para ver su información.");
+            return;
+        }
+        const item = (this.bootstrap?.items || []).find(row => row.item_code === line.item_code) || { item_code: line.item_code, uom: line.uom };
+        const unit = this.unitTaxBreakdown(line);
+        const order = this.currentOrder;
+        const orderTax = Number(order.tax_amount || 0);
+        const orderGross = this.roundMoney(Number(order.grand_total || 0) - Number(order.tip_amount || 0));
+        const canEdit = frappe.model.can_write("Item");
+        const backdrop = this.createModal(
+            `${this.escape(line.item_name || line.item_code)} | ${this.formatMoney(unit.gross)}`,
+            `
+                <section class="rpos-info-card">
+                    <header class="rpos-info-card-head"><span class="rpos-info-card-title">Inventario</span></header>
+                    <div data-product-stock>Consultando existencias…</div>
+                </section>
+                <div class="rpos-info-grid" style="margin-top:12px;">
+                    <section class="rpos-info-card" style="margin:0;">
+                        <header class="rpos-info-card-head"><span class="rpos-info-card-title">Finanzas</span></header>
+                        <dl class="rpos-info-rows">
+                            <dt>Precio sin impuestos:</dt><dd>${this.formatMoney(unit.net)}</dd>
+                            <dt>Impuesto ${this.escape(unit.taxRate ? `${unit.taxRate}%` : "exento")}:</dt><dd>${this.formatMoney(unit.tax)}</dd>
+                            <dt>Precio con impuestos:</dt><dd>${this.formatMoney(unit.gross)}</dd>
+                        </dl>
+                    </section>
+                    <section class="rpos-info-card" style="margin:0;">
+                        <header class="rpos-info-card-head"><span class="rpos-info-card-title">Orden</span></header>
+                        <dl class="rpos-info-rows">
+                            <dt>Precio total sin impuestos:</dt><dd>${this.formatMoney(this.roundMoney(orderGross - orderTax))}</dd>
+                            <dt>Total de impuestos:</dt><dd>${this.formatMoney(orderTax)}</dd>
+                            <dt>Precio total con impuestos:</dt><dd>${this.formatMoney(orderGross)}</dd>
+                        </dl>
+                    </section>
+                </div>
+            `,
+            `
+                <button type="button" class="rpos-btn-primary rpos-info-footer-btn" data-modal-close>Cerrar</button>
+                ${canEdit ? `<button type="button" class="rpos-btn-secondary rpos-info-footer-btn" data-product-edit>Editar</button>` : ""}
+            `,
+            "760px"
+        );
+        backdrop.querySelector("[data-product-edit]")?.addEventListener("click", () => {
+            window.open(frappe.utils.get_form_link("Item", item.item_code), "_blank", "noopener");
+        });
+        const stockBox = backdrop.querySelector("[data-product-stock]");
+        const stockHtml = await this.productStockHtml(item);
+        if (stockBox?.isConnected) stockBox.innerHTML = stockHtml;
     }
 
     async cancelCurrentOrder() {
