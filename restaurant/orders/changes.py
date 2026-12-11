@@ -71,7 +71,7 @@ def _sync_kds_after_order_change(doc):
     The realtime notice is already published by the order's on_update hook after commit.
     """
     try:
-        from restaurant.kds import _sync_legacy_status
+        from restaurant.kitchen.kds import _sync_legacy_status
         _sync_legacy_status(doc)
     except Exception:
         frappe.log_error(frappe.get_traceback(), "KDS Sync After Order Change")

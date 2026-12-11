@@ -494,7 +494,7 @@ def _persist_ticket(ticket):
     # Ticket permissions prohibit direct Desk/API writes; operational access was
     # checked on both linked documents before this private persistence step.
     ticket.save(ignore_permissions=True)
-    from restaurant.kitchen_timing import update_preparation_measurement
+    from restaurant.kitchen.kitchen_timing import update_preparation_measurement
 
     update_preparation_measurement(ticket)
 

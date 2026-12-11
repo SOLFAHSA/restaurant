@@ -86,9 +86,9 @@ doc_events = {
         "on_trash": "restaurant.item_configuration.prevent_managed_recipe_deletion",
     },
     "Restaurant Order": {
-        "after_insert": "restaurant.kds.publish_kds_realtime_update",
-        "on_update": "restaurant.kds.publish_kds_realtime_update",
-        "on_trash": "restaurant.kds.publish_kds_realtime_update",
+        "after_insert": "restaurant.kitchen.kds.publish_kds_realtime_update",
+        "on_update": "restaurant.kitchen.kds.publish_kds_realtime_update",
+        "on_trash": "restaurant.kitchen.kds.publish_kds_realtime_update",
     },
     "Sales Invoice": {
         "on_cancel": "restaurant.invoice_events.reopen_order_after_invoice_cancel",

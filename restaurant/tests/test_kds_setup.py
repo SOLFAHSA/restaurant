@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.kds_setup import DEFAULT_STAGES
+from restaurant.kitchen.kds_setup import DEFAULT_STAGES
 from restaurant.patches.v14_0 import translate_default_kds_stages as patch
 
 STAGE = "Restaurant Preparation Stage"
