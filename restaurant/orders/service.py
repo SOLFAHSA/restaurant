@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, get_datetime, now_datetime, nowdate, nowtime
 
-from restaurant.item_configuration import get_kitchen_recipes
+from restaurant.catalog.item_configuration import get_kitchen_recipes
 from restaurant.orders.serialization import (
     _get_areas_with_live_tables,
     _load_orders_batch,

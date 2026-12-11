@@ -72,8 +72,8 @@ doctype_js = {"Item": "public/js/item_restaurant.js"}
 doctype_list_js = {"Item": "public/js/item_restaurant_list.js"}
 doc_events = {
     "Item": {
-        "validate": "restaurant.item_configuration.validate_item",
-        "on_update": "restaurant.item_configuration.sync_recipe_bundle_status",
+        "validate": "restaurant.catalog.item_configuration.validate_item",
+        "on_update": "restaurant.catalog.item_configuration.sync_recipe_bundle_status",
     },
     "POS Profile": {
         "validate": [
@@ -82,8 +82,8 @@ doc_events = {
         ],
     },
     "Product Bundle": {
-        "validate": "restaurant.item_configuration.validate_managed_bundle",
-        "on_trash": "restaurant.item_configuration.prevent_managed_recipe_deletion",
+        "validate": "restaurant.catalog.item_configuration.validate_managed_bundle",
+        "on_trash": "restaurant.catalog.item_configuration.prevent_managed_recipe_deletion",
     },
     "Restaurant Order": {
         "after_insert": "restaurant.kitchen.kds.publish_kds_realtime_update",
