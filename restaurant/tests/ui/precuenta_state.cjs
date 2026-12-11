@@ -1,10 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 
-const source = fs.readFileSync(path.join(__dirname, "../../restaurant/page/restaurant_pos/restaurant_pos.js"), "utf8");
+const source = require("./pos_source.cjs")();
 
 // Desk global used by the POS money format; the browser gets it from Frappe.
 const format_currency = (value, currency) => `${currency} ${Number(value).toFixed(2)}`;
