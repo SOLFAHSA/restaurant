@@ -1,6 +1,8 @@
 """Read-only POS startup and role-guard regression tests without test users."""
 
 import json
+import os
+import subprocess
 from unittest.mock import patch
 
 import frappe
@@ -13,6 +15,12 @@ from restaurant.pos import (
     get_pos_bootstrap,
 )
 from restaurant.tests.fixtures import ensure_restaurant_test_baseline
+
+
+def read_pos(kind):
+    """The POS script or styles as the browser gets them from restaurant_pos.bundle.js and .scss."""
+    loader = os.path.join(frappe.get_app_path("restaurant"), "tests", "ui", "pos_source.cjs")
+    return subprocess.run(["node", loader, kind], capture_output=True, text=True, check=True).stdout
 
 
 class TestPosStartup(FrappeTestCase):
@@ -49,7 +57,11 @@ class TestPosStartup(FrappeTestCase):
         self.assertEqual(page["module"], "Restaurant")
         self.assertIsInstance(page.get("script"), str)
         self.assertIn('frappe.pages["restaurant-pos"].on_page_load', page["script"])
-        self.assertIn('"restaurant.pos.get_pos_bootstrap"', page["script"])
+        # The page loads the POS bundles; the screen itself lives in their parts.
+        self.assertIn('"restaurant_pos.bundle.js", "restaurant_pos.bundle.css"', page["script"])
+        script = read_pos("script")
+        styles = read_pos("styles")
+        self.assertIn('"restaurant.pos.get_pos_bootstrap"', script)
         for expected_token in (
             'data-menu-tile="customer-display"',
             'data-menu-tile="toggle-theme"',
@@ -62,7 +74,7 @@ class TestPosStartup(FrappeTestCase):
             '"restaurant.pos.get_emitted_commands"',
         ):
             with self.subTest(expected_token=expected_token):
-                self.assertIn(expected_token, page["script"])
+                self.assertIn(expected_token, script)
         for removed_token in (
             'data-menu-tile="install-app"',
             'data-menu-tile="reload-data"',
@@ -70,11 +82,10 @@ class TestPosStartup(FrappeTestCase):
             'data-menu-tile="idle-wallpaper"',
         ):
             with self.subTest(removed_token=removed_token):
-                self.assertNotIn(removed_token, page["script"])
-        self.assertIsInstance(page.get("style"), str)
-        self.assertIn(".rpos-shell", page["style"])
-        self.assertIn(".rpos-pos-menu-grid", page["style"])
-        self.assertIn(".rpos-preset-row", page["style"])
+                self.assertNotIn(removed_token, script)
+        self.assertIn(".rpos-shell", styles)
+        self.assertIn(".rpos-pos-menu-grid", styles)
+        self.assertIn(".rpos-preset-row", styles)
         roles = {row["role"] for row in page.get("roles", [])}
         self.assertTrue({"System Manager", "Restaurant Manager"}.issubset(roles))
         self.assertNotIn("Guest", roles)
@@ -185,7 +196,7 @@ class TestPosStartup(FrappeTestCase):
         from types import SimpleNamespace
         from restaurant.pos import get_closing_shift_preview
 
-        page = get_page("restaurant-pos")
+        script = read_pos("script")
         for token in (
             "Cierre de caja registradora",
             "Diferencia de pagos",
@@ -195,8 +206,8 @@ class TestPosStartup(FrappeTestCase):
             "rpos-close-methods",
         ):
             with self.subTest(token=token):
-                self.assertIn(token, page["script"])
-        self.assertIn(".rpos-close-warn-overlay", page["style"])
+                self.assertIn(token, script)
+        self.assertIn(".rpos-close-warn-overlay", read_pos("styles"))
 
         fake_opening = SimpleNamespace(
             name="POSA-OS-TEST-99",

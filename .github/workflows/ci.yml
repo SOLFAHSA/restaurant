@@ -36,8 +36,9 @@ jobs:
       - name: 3. Revisar estilo de Python (errores, código sin uso y código comentado)
         run: ruff check restaurant --select E9,F,ERA001
 
+      # A *.bundle.js only imports other files; bench build (in the module test job) compiles it.
       - name: 3. Revisar sintaxis de JavaScript
-        run: find restaurant -name "*.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
+        run: find restaurant -name "*.js" -not -name "*.bundle.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
 
       # Pure screen logic only; the other files in tests/ui drive a real browser with a login.
       - name: 3. Correr las pruebas unitarias de la pantalla del POS

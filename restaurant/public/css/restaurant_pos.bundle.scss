@@ -1,0 +1,10 @@
+/* The Restaurant POS styles, one file per area, in their original cascade order. */
+@import "./pos/pos_base";
+@import "./pos/pos_views";
+@import "./pos/pos_modals";
+@import "./pos/pos_startup";
+@import "./pos/pos_order_operations";
+@import "./pos/pos_cash";
+@import "./pos/pos_menu";
+@import "./pos/pos_payment";
+@import "./pos/pos_info";
