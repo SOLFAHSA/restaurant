@@ -37,3 +37,13 @@ npx playwright test
 Para correr un solo archivo: `npx playwright test configuracion`, `npx playwright test catalogo` o `npx playwright test tests/mesero.spec.js` (con la ruta completa: «mesero» a secas también corre `permiso-mesero`).
 
 Variables opcionales: `E2E_BRANCH` (sucursal de la configuración; por defecto `DEMO-REST Sucursal Centro`), `E2E_ITEM_GROUP` (categoría de la comanda y de los productos; por defecto `BISTRO`), `E2E_PRICE_LIST` (por defecto `Venta estándar`), `E2E_COMPANY_SUFFIX` (sufijo de las plantillas de ISV; por defecto `ED`), `E2E_INGREDIENTS` (componentes de la receta; por defecto `TAJA-001,CJ-001`), `E2E_BASE_URL` (por defecto `http://localhost:8000`) `E2E_ITEM` (producto sin opciones; por defecto `BALEADA`) y `E2E_ITEM_2` (segundo producto de la Parte B; por defecto `Cerveza Imperial 355 ml`). Si el cajero no tiene turno abierto, la prueba lo abre como lo haría él, con el efectivo inicial de `E2E_OPENING_CASH` (0 por defecto). El informe queda en `playwright-report/`.
+
+## Ejecución automática en GitHub Actions (CI)
+
+En cada pull request y en cada push a `feature/modulo-restaurante`, el trabajo **«Pruebas de navegador»** de `.github/workflows/ci.yml` ejecuta las 25 pruebas contra un sitio temporal `test_restaurant`:
+
+1. Instala Bench, ERPNext v14 (Grintsys), POS Awesome y el módulo Restaurante mediante la acción local `.github/actions/instalar-bench`, y compila los paquetes del POS (`bench build --app restaurant`).
+2. **Sin secretos de contraseña en GitHub:** genera una contraseña aleatoria efímera en cada corrida (`openssl rand -hex 16`), la protege en el registro con `::add-mask::` y ejecuta `bench --site test_restaurant execute restaurant.tests.e2e_seed.seed` pasándola en `E2E_PASSWORD`. El guion semilla verifica `allow_tests` y rechaza explícitamente el sitio `development` o cualquier entorno de producción.
+3. En el sitio temporal de CI, el permiso de usuario `Employee` de `supervisor.prueba@leaf.local` se acota al DocType `Employee` (`applicable_for = "Employee"`), manteniendo el aislamiento por `Company` y permitiendo que la limpieza final (`afterAll`) de `tests/mesero.spec.js` cancele la orden de prueba del mesero sin error `403`.
+4. Levanta el servidor Frappe y un worker en segundo plano sobre `http://localhost:8000`, instala Chromium y ejecuta `npx playwright test`.
+5. Sube siempre (`if: always()`) `playwright-report/` y `test-results/` en el artefacto `reporte-pruebas-navegador` con retención de 14 días.
