@@ -81,7 +81,7 @@ bench --site development install-app restaurant
 # 3. Ejecutar migraciones para sincronizar Workspace, Custom HTML Block y Fixtures
 bench --site development migrate
 
-# 4. Compilar recursos y limpiar caché
+# 4. Compilar recursos (obligatorio: el POS se carga desde un bundle) y limpiar caché
 bench build --app restaurant
 bench --site development clear-cache
 ```
@@ -102,8 +102,11 @@ cd /workspace/development/frappe-bench
 bench get-app --branch feature/modulo-restaurante https://github.com/Grintsys/restaurant.git
 bench --site development install-app restaurant
 bench --site development migrate
+bench build --app restaurant
 bench --site development clear-cache
 ```
+
+Después de instalar en un sitio nuevo, activa el perfil de Restaurante en Stock Settings (ver «Ajustes obligatorios en un sitio nuevo», más abajo).
 
 #### Paso C: Actualizar el Fork de Grintsys cuando existan nuevos commits en `SOLFAHSA/restaurant`
 Puede realizarse desde la interfaz web de GitHub pulsando **Sync fork ➔ Update branch**, o desde la terminal del repositorio clonado:
@@ -125,8 +128,28 @@ git push origin feature/modulo-restaurante
 # Aplicar cambios en el sitio de pruebas de Frappe
 cd /workspace/development/frappe-bench
 bench --site development migrate
+bench build --app restaurant
 bench --site development clear-cache
 ```
+
+### 4. Ajustes obligatorios en un sitio nuevo
+
+**Perfil de Restaurante en Stock Settings.** El ERPNext de Grintsys oculta la pestaña **Restaurante** del Producto (`Item`) hasta que se activa su perfil. Sin este paso no se pueden configurar recetas, opciones ni el color del platillo.
+
+1. Abre **Configuración de inventario** (`/app/stock-settings`).
+2. En la pestaña **Item Profile Settings**, sección **Active Item Profiles**, marca **Enable Restaurant Profile (Restaurante)** (campo `enable_restaurant_profile`).
+3. Pulsa **Guardar**.
+
+Hazlo desde el formulario: al guardar, ERPNext crea los ajustes de propiedad (`Property Setter`) que muestran los campos `restaurant_tab`, `restaurant_recipe_enabled`, `restaurant_options_enabled`, `restaurant_color` y `restaurant_configuration` del Producto. Cambiar el valor directo en la base de datos no los crea. El sitio temporal del CI lo activa en `restaurant/tests/e2e_seed.py`.
+
+**`bench build` en cada despliegue.** La pantalla del POS se carga desde los bundles `restaurant_pos.bundle.js` y `restaurant_pos.bundle.css`, que se compilan en `restaurant/public/dist` (carpeta generada, fuera de Git). Después de cada `git pull`, `bench update` o cambio del POS, ejecuta:
+
+```bash
+bench build --app restaurant
+bench --site development clear-cache
+```
+
+Si se omite, el POS sigue mostrando la versión anterior o no abre porque no encuentra el bundle. Consulta la [decisión 006](docs/decisiones/006-pos-en-partes-con-bundle-de-esbuild.md).
 
 ---
 
