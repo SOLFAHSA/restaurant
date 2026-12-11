@@ -18,6 +18,10 @@ from restaurant.tests import test_fiscal_numbering
 class TestCheckoutAcceptance(FrappeTestCase):
     def setUp(self):
         super().setUp()
+        self.prepare_checkout()
+
+    def prepare_checkout(self):
+        """A till with an active CAI, cash and bank payments and a 15 %/18 % tax template."""
         self.fiscal = test_fiscal_numbering.TestRestaurantFiscalNumbering()
         self.addCleanup(self.fiscal.doCleanups)
         self.fiscal.setUp()
