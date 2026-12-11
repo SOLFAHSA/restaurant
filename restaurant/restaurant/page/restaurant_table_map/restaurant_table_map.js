@@ -552,25 +552,33 @@ class RestaurantTableMapPage {
 	}
 
 	async saveMap() {
-		if (!this.area) return;
-		const res = await frappe.call({
-			method: "restaurant.tables.table_management.save_area_map",
-			args: {
-				area_name: this.area.name,
-				floor_background: this.area.floor_background || frappe.restaurant_floor.DEFAULT,
-				elements: JSON.stringify(this.elements),
-				area_modified: this.area.modified,
-			},
-			freeze: true,
-			freeze_message: "Guardando mapa de mesas…",
-		});
-		if (res && res.message) {
-			this.area = res.message.area;
-			this.elements = res.message.elements || [];
-			this.tables = res.message.tables || [];
-			this.dirty = false;
-			frappe.show_alert({ message: "Mapa de mesas guardado", indicator: "green" });
-			this.render();
+		if (!this.area || this.savingMap) return;
+		this.savingMap = true;
+		const saveBtn = this.root?.querySelector('[data-action="save-map"]');
+		if (saveBtn) saveBtn.disabled = true;
+		try {
+			const res = await frappe.call({
+				method: "restaurant.tables.table_management.save_area_map",
+				args: {
+					area_name: this.area.name,
+					floor_background: this.area.floor_background || frappe.restaurant_floor.DEFAULT,
+					elements: JSON.stringify(this.elements),
+					area_modified: this.area.modified,
+				},
+				freeze: true,
+				freeze_message: "Guardando mapa de mesas…",
+			});
+			if (res && res.message) {
+				this.area = res.message.area;
+				this.elements = res.message.elements || [];
+				this.tables = res.message.tables || [];
+				this.dirty = false;
+				frappe.show_alert({ message: "Mapa de mesas guardado", indicator: "green" });
+				this.render();
+			}
+		} finally {
+			this.savingMap = false;
+			if (saveBtn && saveBtn.isConnected) saveBtn.disabled = false;
 		}
 	}
 
@@ -643,12 +651,17 @@ class RestaurantTableMapPage {
 		}
 		if (action === "delete-element") {
 			const id = actionEl.dataset.id;
-			this.elements = this.elements.filter((el) => el.id !== id);
-			if (this.selectedId === id) {
-				this.selectedId = this.elements[0]?.id || null;
-			}
-			this.dirty = true;
-			this.render();
+			frappe.confirm(
+				"¿Deseas quitar este elemento del mapa de mesas? Recuerda pulsar GUARDAR para aplicar el cambio.",
+				() => {
+					this.elements = this.elements.filter((el) => el.id !== id);
+					if (this.selectedId === id) {
+						this.selectedId = this.elements[0]?.id || null;
+					}
+					this.dirty = true;
+					this.render();
+				}
+			);
 			return;
 		}
 		if (action === "assign-table") {

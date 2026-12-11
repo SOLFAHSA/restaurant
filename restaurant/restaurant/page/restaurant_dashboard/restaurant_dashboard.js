@@ -168,6 +168,7 @@ class RestaurantDashboardPage {
         const requestId = ++this.requestId;
         const status = this.root.querySelector(".rd-status");
         status.textContent = "Actualizando…";
+        if (this.page?.btn_primary) this.page.btn_primary.prop("disabled", true);
         try {
             const response = await frappe.call({
                 method: "restaurant.reports.dashboard.get_dashboard_data",
@@ -178,7 +179,11 @@ class RestaurantDashboardPage {
             status.textContent = `Actualizado a las ${frappe.datetime.now_time().slice(0, 5)}. Se actualiza solo cuando hay movimientos.`;
         } catch (error) {
             if (requestId !== this.requestId) return;
-            status.textContent = "No se pudo cargar el dashboard. Revisa tu conexión o tus permisos y presiona Actualizar.";
+            status.textContent = "No se pudo cargar el tablero. Revisa tu conexión o tus permisos y presiona Actualizar.";
+        } finally {
+            if (requestId === this.requestId && this.page?.btn_primary) {
+                this.page.btn_primary.prop("disabled", false);
+            }
         }
     }
 
