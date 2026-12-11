@@ -152,12 +152,14 @@ def _ensure_currency_and_stock_defaults():
         elif not cint(frappe.db.get_value("UOM", uom_name, "enabled")):
             frappe.db.set_value("UOM", uom_name, "enabled", 1)
 
-    frappe.db.set_single_value("Stock Settings", "item_naming_by", "Item Code")
-    current_uom = frappe.db.get_single_value("Stock Settings", "stock_uom")
-    if not current_uom or not frappe.db.exists("UOM", current_uom):
-        current_uom = "Nos."
-        frappe.db.set_single_value("Stock Settings", "stock_uom", current_uom)
-    frappe.db.set_default("stock_uom", current_uom)
+    stock_settings = frappe.get_single("Stock Settings")
+    stock_settings.item_naming_by = "Item Code"
+    if not stock_settings.stock_uom or not frappe.db.exists("UOM", stock_settings.stock_uom):
+        stock_settings.stock_uom = "Nos."
+    if stock_settings.meta.has_field("enable_restaurant_profile"):
+        stock_settings.enable_restaurant_profile = 1
+    stock_settings.save(ignore_permissions=True)
+    frappe.db.set_default("stock_uom", stock_settings.stock_uom)
 
     if not frappe.db.exists("Designation", "Mesero"):
         frappe.get_doc({"doctype": "Designation", "designation_name": "Mesero"}).insert(ignore_permissions=True)
