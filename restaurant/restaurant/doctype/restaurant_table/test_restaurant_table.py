@@ -5,8 +5,8 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_editor_context, save_location
-from restaurant.table_management import (
+from restaurant.tables.location import get_editor_context, save_location
+from restaurant.tables.table_management import (
     delete_table,
     get_area_tables_list,
     get_map_context,

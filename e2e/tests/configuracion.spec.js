@@ -183,7 +183,7 @@ test.describe.serial("Parte A-1: configuración del restaurante (administrador)"
         await expect(waiter.locator('[data-kds-action="new-display"]')).toHaveCount(0);
 
         // What must not happen: a direct call still cannot create an area or a station.
-        const area = await postMethod(waiter, "restaurant.location.save_location", {
+        const area = await postMethod(waiter, "restaurant.tables.location.save_location", {
             document: JSON.stringify({ doctype: "Restaurant Area", area_name: `${RUN} Prohibida`, branch: BRANCH, capacity: 5 }),
         });
         expect(area.status(), "El servidor rechaza al mesero por permisos").toBe(403);

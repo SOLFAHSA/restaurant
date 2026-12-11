@@ -10,7 +10,8 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt, now_datetime
 from frappe.utils.password import set_encrypted_password
 
-from restaurant import cash_count, commands, location, pos, table_management
+from restaurant import cash_count, commands, pos
+from restaurant.tables import location, table_management
 from restaurant.kitchen import kds
 from restaurant.pos_settings.stations import PRINT_MODE_SCREEN
 from restaurant.setup import (

@@ -111,7 +111,7 @@ class RestaurantTableMapPage {
 			: '<div class="rtm-empty-state" role="status">Cargando mapa de mesas…</div>';
 		try {
 			const res = await frappe.call({
-				method: "restaurant.table_management.get_map_context",
+				method: "restaurant.tables.table_management.get_map_context",
 				args: { area_name: areaName, filters: JSON.stringify(this.listFilters) },
 			});
 			const data = res.message || {};
@@ -455,7 +455,7 @@ class RestaurantTableMapPage {
 			primary_action: async (values) => {
 				if (values.assignment_mode === "__new__") {
 					const res = await frappe.call({
-						method: "restaurant.table_management.save_table",
+						method: "restaurant.tables.table_management.save_table",
 						args: {
 							document: {
 								doctype: "Restaurant Table",
@@ -481,7 +481,7 @@ class RestaurantTableMapPage {
 						existing.status !== values.status
 					)) {
 						const res = await frappe.call({
-							method: "restaurant.table_management.save_table",
+							method: "restaurant.tables.table_management.save_table",
 							args: {
 								document: {
 									doctype: "Restaurant Table",
@@ -535,7 +535,7 @@ class RestaurantTableMapPage {
 			primary_action_label: "Actualizar estado",
 			primary_action: async (values) => {
 				const res = await frappe.call({
-					method: "restaurant.table_management.update_table_status",
+					method: "restaurant.tables.table_management.update_table_status",
 					args: { table_name: table.name, status: values.status },
 					freeze: true,
 					freeze_message: "Actualizando estado…",
@@ -554,7 +554,7 @@ class RestaurantTableMapPage {
 	async saveMap() {
 		if (!this.area) return;
 		const res = await frappe.call({
-			method: "restaurant.table_management.save_area_map",
+			method: "restaurant.tables.table_management.save_area_map",
 			args: {
 				area_name: this.area.name,
 				floor_background: this.area.floor_background || frappe.restaurant_floor.DEFAULT,

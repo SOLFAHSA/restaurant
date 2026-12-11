@@ -76,7 +76,7 @@ class RestaurantLocationPage {
         $(this.wrapper).toggleClass("ra-editor-mode", Boolean(route[1]));
         this.page.sidebar.toggle(!route[1]);
         try {
-            const response = await frappe.call({ method: "restaurant.location.get_editor_context", args: { name, for_list: route[1] ? 0 : 1 } });
+            const response = await frappe.call({ method: "restaurant.tables.location.get_editor_context", args: { name, for_list: route[1] ? 0 : 1 } });
             if (currentId !== this.requestId) return;
             this.context = response.message;
             this.doc = { ...this.context.doc };
@@ -158,7 +158,7 @@ class RestaurantLocationPage {
         this.renderPaging();
         try {
             const result = await frappe.call({
-                method: "restaurant.location.get_locations",
+                method: "restaurant.tables.location.get_locations",
                 args: { search: this.listSearch, start, page_length: this.pageLength, filters: JSON.stringify(this.listFilters || []) },
             });
             if (!this.isCurrentList(requestId, searchRequestId)) return;
@@ -393,7 +393,7 @@ class RestaurantLocationPage {
         const button = this.root.querySelector('[data-action="save"]');
         if (button) { button.disabled = true; button.textContent = "Guardando…"; }
         try {
-            const result = await frappe.call({ method: "restaurant.location.save_location", args: { document: JSON.stringify(values) }, freeze: true, freeze_message: "Guardando área…" });
+            const result = await frappe.call({ method: "restaurant.tables.location.save_location", args: { document: JSON.stringify(values) }, freeze: true, freeze_message: "Guardando área…" });
             this.doc = result.message;
             this.dirty = false;
             frappe.show_alert({ message: "Área guardada", indicator: "green" });
@@ -508,7 +508,7 @@ class RestaurantLocationPage {
                     ...values,
                 };
                 const res = await frappe.call({
-                    method: "restaurant.table_management.save_table",
+                    method: "restaurant.tables.table_management.save_table",
                     args: { document: payload },
                     freeze: true,
                     freeze_message: "Guardando mesa…",
@@ -531,7 +531,7 @@ class RestaurantLocationPage {
         if (!row) return;
         frappe.confirm(`¿Deseas eliminar la Mesa ${this.escape(row.table_number)} de esta área?`, async () => {
             const res = await frappe.call({
-                method: "restaurant.table_management.delete_table",
+                method: "restaurant.tables.table_management.delete_table",
                 args: { name: tableName },
                 freeze: true,
                 freeze_message: "Eliminando mesa…",
