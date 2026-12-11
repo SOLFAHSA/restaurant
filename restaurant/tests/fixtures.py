@@ -163,24 +163,39 @@ def get_test_tip_account(company):
     return frappe.get_cached_value("Company", company, "default_income_account")
 
 
-def _ensure_cai():
-    if not frappe.db.exists("POS Profile", QA_POS_PROFILE) or frappe.db.exists("CAI", {"prefix": QA_SAR_PREFIX}):
+def ensure_cai_for_prefix(
+    prefix,
+    label=QA_CAI,
+    initial_number="00000001",
+    final_number="09999999",
+    days_valid=3650,
+):
+    """Create an active SAR CAI authorization for a Sales Invoice series if none exists."""
+    if frappe.db.exists("CAI", {"prefix": prefix, "status": "Active"}):
         return []
-    frappe.get_doc({
+    doc = frappe.get_doc({
         "doctype": "CAI",
-        "name_cai": QA_CAI,
-        "no_declaration": QA_CAI,
-        "cai": QA_CAI,
-        "initial_number": "00000001",
-        "final_number": "09999999",
+        "name_cai": label,
+        "no_declaration": label,
+        "cai": label,
+        "initial_number": initial_number,
+        "final_number": final_number,
         "reception_date": add_days(nowdate(), -1),
-        "issue_deadline": add_days(nowdate(), 3650),
+        "issue_deadline": add_days(nowdate(), days_valid),
         "select_doc_for_series": "Sales Invoice",
-        "prefix": QA_SAR_PREFIX,
+        "prefix": prefix,
         "expired_days": "1",
         "expired_amount": 1,
     }).insert(ignore_permissions=True)
+    if getattr(doc, "status", None) and doc.status != "Active":
+        doc.db_set("status", "Active")
     return ["CAI"]
+
+
+def _ensure_cai():
+    if not frappe.db.exists("POS Profile", QA_POS_PROFILE) or frappe.db.exists("CAI", {"prefix": QA_SAR_PREFIX}):
+        return []
+    return ensure_cai_for_prefix(QA_SAR_PREFIX, label=QA_CAI)
 
 
 def _ensure_stages():
