@@ -622,9 +622,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             };
         }
         const rawName = String(ord.name || "");
-        const digitsMatch = rawName.match(/(\d+)$/);
-        const seqNum = digitsMatch ? Number(digitsMatch[1]) : 0;
-        const shortTicketNum = seqNum > 0 ? String(1000 + seqNum) : rawName;
+        // The same number the server gives an unnamed account (ORD-00210 -> 00210), as on the KDS and the ticket.
+        const shortTicketNum = (rawName.match(/(\d+)$/) || [])[1] || rawName;
         const rawOrderName = String(ord.order_name || "").trim();
         const isGenericMesa = ord.table_label && (
             !rawOrderName ||
