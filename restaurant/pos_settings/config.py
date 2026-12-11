@@ -12,6 +12,7 @@ from restaurant.pos_context import (
     _require_manager_user,
     _require_pos_user,
 )
+from restaurant.pos_settings.stations import get_default_preset, set_default_preset
 
 
 def get_profile_preferences(pos_profile):
@@ -27,7 +28,6 @@ def _get_effective_rpos_config(pos_profile=None):
     """Merge Restaurant Settings single doc with per-profile defaults."""
     cfg = {
         "pos_profile": pos_profile or "",
-        "default_preset": "Comer en el local",
         "enable_self_order": 0,
         "self_order_channels": "Ambos canales",
         "enable_mobile_self_order": 0,
@@ -64,7 +64,7 @@ def _get_effective_rpos_config(pos_profile=None):
         try:
             rs = frappe.get_single("Restaurant Settings")
             for key in (
-                "default_preset", "enable_self_order", "self_order_channels",
+                "enable_self_order", "self_order_channels",
                 "enable_mobile_self_order", "enable_kiosk_self_order",
                 "auto_validate_orders", "tips_enabled", "enable_rounded_total",
                 "show_product_images", "show_category_images", "group_by_category",
@@ -147,6 +147,11 @@ def get_pos_idle_settings():
 def save_pos_idle_settings(enabled=1, timeout_seconds=120, background_url=None, logo_url=None, show_clock=1):
     """Persist POS inactivity wallpaper settings in global defaults."""
     _require_manager_user()
+    return store_idle_settings(enabled, timeout_seconds, background_url, logo_url, show_clock)
+
+
+def store_idle_settings(enabled=1, timeout_seconds=120, background_url=None, logo_url=None, show_clock=1):
+    """Write the inactivity wallpaper defaults; callers check permissions. None keeps an image unchanged."""
     clean_enabled = 1 if cint(enabled) else 0
     clean_show_clock = 1 if cint(show_clock) else 0
     clean_timeout = max(5, min(7200, cint(timeout_seconds or 120)))
@@ -195,7 +200,7 @@ def get_restaurant_pos_config(pos_profile=None):
             "enabled_areas": [],
             "presets": [],
             "enabled_presets": [],
-            "default_preset": "Comer en el local",
+            "default_preset": get_default_preset(),
             "payments": [],
             "all_payment_methods": [],
             "enable_rounded_total": 0,
@@ -278,7 +283,7 @@ def get_restaurant_pos_config(pos_profile=None):
         "enabled_areas": pref.get("enabled_areas", [a.name for a in areas if not a.get("disabled")]),
         "presets": presets,
         "enabled_presets": pref.get("enabled_presets", [p.preset_name for p in presets if not p.get("disabled")]),
-        "default_preset": pref.get("default_preset", "Comer en el local"),
+        "default_preset": get_default_preset(),
         "payments": payments,
         "all_payment_methods": all_payment_methods,
         "enable_rounded_total": 0 if cint(prof_doc.disable_rounded_total) else 1,
@@ -301,6 +306,31 @@ def get_restaurant_pos_config(pos_profile=None):
         "idle_wallpaper_logo_url": pref.get("idle_wallpaper_logo_url", idle_settings.get("logo_url", "")),
         "idle_wallpaper_show_clock": cint(pref.get("idle_wallpaper_show_clock", idle_settings.get("show_clock", 1))),
     }
+
+
+def set_profile_payments(prof_doc, modes, default_mode=None):
+    """Set the native POS Profile payments to `modes`, keeping each existing row's own settings.
+
+    Rows of modes that stay keep allow_in_returns; the default is `default_mode`, else the current
+    default when it stays, else the first mode. An empty list leaves the table unchanged.
+    """
+    wanted = []
+    for mode in modes or []:
+        if mode and mode not in wanted and frappe.db.exists("Mode of Payment", mode):
+            wanted.append(mode)
+    if not wanted:
+        return
+    current = {row.mode_of_payment: row for row in (prof_doc.payments or [])}
+    if default_mode not in wanted:
+        default_mode = next((mode for mode in wanted if cint(getattr(current.get(mode), "default", 0))), wanted[0])
+    prof_doc.set("payments", [
+        {
+            "mode_of_payment": mode,
+            "default": int(mode == default_mode),
+            "allow_in_returns": cint(getattr(current.get(mode), "allow_in_returns", 0)),
+        }
+        for mode in wanted
+    ])
 
 
 @frappe.whitelist(methods=["POST"])
@@ -326,26 +356,18 @@ def save_restaurant_pos_config(pos_profile, config):
 
     # Payments table
     incoming_payments = config.get("payments") or []
-    if incoming_payments:
-        clean_methods = []
-        for p in incoming_payments:
-            m = p if isinstance(p, str) else p.get("mode_of_payment")
-            if m and frappe.db.exists("Mode of Payment", m) and m not in clean_methods:
-                clean_methods.append(m)
-
-        if clean_methods:
-            prof_doc.set("payments", [])
-            for idx, m in enumerate(clean_methods):
-                prof_doc.append("payments", {
-                    "mode_of_payment": m,
-                    "default": 1 if idx == 0 else 0,
-                })
+    modes = [p if isinstance(p, str) else p.get("mode_of_payment") for p in incoming_payments]
+    set_profile_payments(prof_doc, modes)
 
     prof_doc.save(ignore_permissions=True)
 
     # 2. Persist extended profile configuration
     pref_key = f"rpos_cfg_{pos_profile}"
-    profile_preferences = {key: value for key, value in config.items() if key not in ("payments", "enabled_payments")}
+    # The default preset lives on Restaurant Order Preset.is_default, never in the profile preferences.
+    set_default_preset(config.get("default_preset"))
+    profile_preferences = {
+        key: value for key, value in config.items() if key not in ("payments", "enabled_payments", "default_preset")
+    }
     frappe.db.set_default(pref_key, json.dumps(profile_preferences))
 
     # 3. Synchronize global wallpaper settings if provided
@@ -375,5 +397,5 @@ def get_self_order_config(pos_profile=None):
         "channels": cfg.get("self_order_channels") or "Ambos canales",
         "mobile_enabled": mobile_ok,
         "kiosk_enabled": kiosk_ok,
-        "default_preset": cfg.get("default_preset") or "Comer en el local",
+        "default_preset": get_default_preset(),
     }

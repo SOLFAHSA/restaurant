@@ -362,6 +362,23 @@ def _station_ticket_text(doc, station_name, lines, sent_at, ticket_number="", re
     return text + ("-" * 32) + "\n"
 
 
+REPRINT_GRANT_SECONDS = 300
+
+
+def _reprint_grant_key(order_name):
+    return f"rpos_reprint_ok:{frappe.session.user}:{order_name}"
+
+
+def _consume_reprint_authorization(order_name):
+    """A reprint needs a supervisor: the user's own role, or one approval from authorize_reprint_command."""
+    if is_supervisor():
+        return
+    key = _reprint_grant_key(order_name)
+    if not frappe.cache().get_value(key, expires=True):
+        frappe.throw(_("Reimprimir comandas requiere la autorización de un supervisor."), frappe.PermissionError)
+    frappe.cache().delete_value(key)
+
+
 @frappe.whitelist(methods=["POST"])
 def send_order_to_kitchen(order_name, station=None, include_sent=0):
     """Send pending lines of an order to one station (or all) and return printable station tickets.
@@ -381,6 +398,8 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
     if target_station in ("", "ALL", "Todas"):
         target_station = ""
     reprint = cint(include_sent)
+    if reprint:
+        _consume_reprint_authorization(doc.name)
 
     stations = {}
     sent_items = set()
@@ -481,13 +500,16 @@ def authorize_reprint_command(order_name, supervisor_user=None, supervisor_pin=N
             supervisor_user=frappe.session.user,
         )
         return {"authorized": True, "supervisor": frappe.session.user}
-    return verify_supervisor_authorization(
+    auth = verify_supervisor_authorization(
         supervisor_user,
         supervisor_pin,
         "Reimprimir comandas",
         order_name=order_name,
         reason=reason,
     )
+    # One reprint for this user and order, used by send_order_to_kitchen within a few minutes.
+    frappe.cache().set_value(_reprint_grant_key(order_name), 1, expires_in_sec=REPRINT_GRANT_SECONDS)
+    return auth
 
 
 @frappe.whitelist(methods=["POST"])

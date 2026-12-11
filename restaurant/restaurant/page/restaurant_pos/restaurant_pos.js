@@ -92,16 +92,17 @@ class LeafRestaurantPOS {
     }
 
     getPermissions() {
+        // Until the server bootstrap arrives, show the least privileged POS; the server enforces every action anyway.
         return this.bootstrap?.permissions || {
-            can_invoice: true,
-            is_waiter_only: false,
+            can_invoice: false,
+            is_waiter_only: true,
             is_cashier_only: false,
             is_direct_cashier: false,
-            can_manage_tables: true,
-            can_create_accounts: true,
-            can_access_backend: true,
-            is_supervisor: true,
-            requires_supervisor_auth: false,
+            can_manage_tables: false,
+            can_create_accounts: false,
+            can_access_backend: false,
+            is_supervisor: false,
+            requires_supervisor_auth: true,
             linked_waiter: null,
         };
     }
@@ -418,7 +419,7 @@ class LeafRestaurantPOS {
             order_name: "",
             reference_note: "",
             status: "En curso",
-            service_type: "Comer en el local",
+            service_type: this.defaultServiceType(),
             restaurant_area: this.selectedAreaName || "",
             restaurant_table: "",
             table_label: "",
@@ -698,8 +699,14 @@ class LeafRestaurantPOS {
         return match ? match[1] : raw;
     }
 
+    defaultServiceType() {
+        // The preset marked "Por defecto" (Restaurant Order Preset.is_default), sent by the server.
+        const preset = (this.bootstrap?.presets || []).find(p => Number(p.is_default));
+        return preset?.preset_name || "Comer en el local";
+    }
+
     currentPresetConfig() {
-        const srv = this.currentOrder?.service_type || "Comer en el local";
+        const srv = this.currentOrder?.service_type || this.defaultServiceType();
         const presets = this.bootstrap?.presets || [];
         return presets.find(p => (p.preset_name || p.label) === srv) || {
             preset_name: srv,
@@ -1401,7 +1408,7 @@ class LeafRestaurantPOS {
                 name: this.currentOrder?.name || "__DRAFT__",
                 order_name: this.currentOrder?.order_name || "Venta directa",
                 status: this.currentOrder?.status || "En curso",
-                service_type: this.currentOrder?.service_type || "Comer en el local",
+                service_type: this.currentOrder?.service_type || this.defaultServiceType(),
                 grand_total: this.currentOrder?.grand_total || 0,
                 is_draft_row: !this.currentOrder?.name,
             });
@@ -2371,7 +2378,7 @@ class LeafRestaurantPOS {
             : (linkedWaiterName || (perms.is_waiter_only ? "" : (waiters[0]?.name || "")));
 
         const DINE_IN = "Comer en el local";
-        const initialService = isEdit ? (this.currentOrder.service_type || DINE_IN) : DINE_IN;
+        const initialService = isEdit ? (this.currentOrder.service_type || DINE_IN) : this.defaultServiceType();
         const backdrop = this.createModal(
             isEdit ? "Datos de la cuenta u orden" : "Abrir cuenta u orden",
             `
@@ -2660,13 +2667,8 @@ class LeafRestaurantPOS {
 
     /* 5. Order preset modal (dine in / take away / delivery) */
     openPresetModal() {
-        const rawPresets = (this.bootstrap?.presets && this.bootstrap.presets.length)
-            ? this.bootstrap.presets
-            : [
-                { preset_name: "Comer en el local", color_bg: "#cce3fd", color_border: "#3b82f6", require_customer: 0, enable_scheduling: 0 },
-                { preset_name: "Para llevar", color_bg: "#fef0a6", color_border: "#eab308", require_customer: 0, enable_scheduling: 1 },
-                { preset_name: "Entrega", color_bg: "#fcd5b5", color_border: "#f97316", require_customer: 1, enable_scheduling: 1 },
-            ];
+        // The server always sends the presets (stations.get_order_presets seeds them when missing).
+        const rawPresets = this.bootstrap?.presets || [];
         const presets = rawPresets.map(p => ({
             label: p.preset_name || p.label,
             bg: p.color_bg || p.bg || "#cce3fd",
@@ -4322,6 +4324,15 @@ class LeafRestaurantPOS {
             if (!saved) return;
 
             const hasPending = (this.currentOrder.items || []).some(row => (row.kds_status || "Pendiente") === "Pendiente");
+            if (!hasPending && this.requiresSupervisorAuth()) {
+                // Nothing pending means a reprint, which the server only accepts with supervisor approval.
+                const auth = await this.requestSupervisorAuthModal(
+                    "Reimprimir comandas",
+                    "restaurant.pos.authorize_reprint_command",
+                    { order_name: this.currentOrder.name }
+                );
+                if (!auth) return;
+            }
             const res = await frappe.call({
                 method: "restaurant.pos.send_order_to_kitchen",
                 args: {

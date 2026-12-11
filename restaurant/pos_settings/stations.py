@@ -156,6 +156,29 @@ def get_command_configs(branch=None):
     return {command["command_name"]: command for command in _load_commands(branch)}
 
 
+def get_default_preset():
+    """Name of the enabled order preset marked "Por defecto"; else the Restaurant Order field default.
+
+    Restaurant Order Preset.is_default is the only source: the POS, the settings screens and self-order
+    read it from here.
+    """
+    if frappe.db.table_exists("Restaurant Order Preset"):
+        name = frappe.db.get_value("Restaurant Order Preset", {"is_default": 1, "enabled": 1}, "preset_name")
+        if name:
+            return name
+    return frappe.get_meta("Restaurant Order").get_field("service_type").default
+
+
+def set_default_preset(preset_name):
+    """Mark an existing preset as the default; its controller clears the flag on the others."""
+    if not preset_name or not frappe.db.exists("Restaurant Order Preset", preset_name):
+        return
+    preset = frappe.get_doc("Restaurant Order Preset", preset_name)
+    if not cint(preset.is_default):
+        preset.is_default = 1
+        preset.save(ignore_permissions=True)
+
+
 def get_order_presets():
     """Return active order presets (Comer en el local, Para llevar, Entrega) with scheduling and customer rules."""
     default_presets = [

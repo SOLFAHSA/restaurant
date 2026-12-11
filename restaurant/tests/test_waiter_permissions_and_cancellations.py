@@ -10,7 +10,7 @@ from restaurant.pos import (
     save_pos_order,
     send_order_to_kitchen,
 )
-from restaurant.setup import ensure_employee_pos_fields, ensure_restaurant_roles
+from restaurant.setup import ensure_restaurant_roles
 from restaurant.tests.fixtures import ensure_item_tax, item_tax_rows
 
 
@@ -19,7 +19,6 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
     def setUpClass(cls):
         super().setUpClass()
         ensure_restaurant_roles()
-        ensure_employee_pos_fields()
 
         cls.company = frappe.defaults.get_defaults().get("company") or frappe.db.get_value("Company", {}, "name")
         cls.customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")

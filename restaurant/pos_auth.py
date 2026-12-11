@@ -4,6 +4,7 @@ import hmac
 import uuid
 import frappe
 from frappe import _
+from frappe.deferred_insert import deferred_insert
 from frappe.utils import cstr, flt, now_datetime
 from frappe.utils.password import check_password, get_decrypted_password
 
@@ -120,6 +121,18 @@ def employee_has_pin(employee_name):
     return bool(stored_pin)
 
 
+def _throw_audit_required():
+    frappe.throw(_(
+        "No se pudo registrar la autorización del supervisor en la bitácora; la operación no se guardó. "
+        "Intenta de nuevo o avisa al administrador."
+    ))
+
+
+def _log_error_outside_transaction(title):
+    """Queue an Error Log that survives the rollback of the failing request (native deferred insert)."""
+    deferred_insert("Error Log", [{"method": title, "error": frappe.get_traceback()}])
+
+
 def log_restaurant_audit(
     action,
     detail,
@@ -140,27 +153,42 @@ def log_restaurant_audit(
     if supervisor_user:
         subject += f" (Autorizado por: {supervisor_user})"
 
-    if frappe.db.exists("DocType", "Restaurant Audit Log"):
+    # A supervisor authorization is only valid with its audit entry: if the entry cannot be saved the caller's
+    # request fails and Frappe rolls the authorized change back with it.
+    required = result == "Autorizado" and bool(supervisor_user)
+    if not frappe.db.exists("DocType", "Restaurant Audit Log"):
+        if required:
+            _throw_audit_required()
+    else:
+        entry = {
+            "doctype": "Restaurant Audit Log",
+            "event_time": now_datetime(),
+            "operation_id": op_id,
+            "action": cstr(action)[:140],
+            "result": result if result in ("Autorizado", "Rechazado", "Bloqueado") else "Autorizado",
+            "requested_by": frappe.session.user,
+            "supervisor_user": supervisor_user if supervisor_user and frappe.db.exists("User", supervisor_user) else None,
+            "restaurant_order": order_name if order_name and frappe.db.exists("Restaurant Order", order_name) else None,
+            "item_code": item_code if item_code and frappe.db.exists("Item", item_code) else None,
+            "item_name": cstr(item_name or "")[:140] or None,
+            "affected_qty": flt(affected_qty) if affected_qty is not None else 0,
+            "reason": cstr(reason or "")[:500] or None,
+            "previous_state": cstr(previous_state or "")[:140] or None,
+            "resulting_state": cstr(resulting_state or "")[:140] or None,
+            "detail": cstr(detail or "")[:500],
+        }
         try:
-            frappe.get_doc({
-                "doctype": "Restaurant Audit Log",
-                "event_time": now_datetime(),
-                "operation_id": op_id,
-                "action": cstr(action)[:140],
-                "result": result if result in ("Autorizado", "Rechazado", "Bloqueado") else "Autorizado",
-                "requested_by": frappe.session.user,
-                "supervisor_user": supervisor_user if supervisor_user and frappe.db.exists("User", supervisor_user) else None,
-                "restaurant_order": order_name if order_name and frappe.db.exists("Restaurant Order", order_name) else None,
-                "item_code": item_code if item_code and frappe.db.exists("Item", item_code) else None,
-                "item_name": cstr(item_name or "")[:140] or None,
-                "affected_qty": flt(affected_qty) if affected_qty is not None else 0,
-                "reason": cstr(reason or "")[:500] or None,
-                "previous_state": cstr(previous_state or "")[:140] or None,
-                "resulting_state": cstr(resulting_state or "")[:140] or None,
-                "detail": cstr(detail or "")[:500],
-            }).insert(ignore_permissions=True)
+            if entry["result"] in ("Rechazado", "Bloqueado"):
+                # The caller throws right after logging a rejection, and the rollback would erase the entry:
+                # queue it outside the transaction (native deferred insert) so failed attempts are kept.
+                entry["event_time"] = str(entry["event_time"])
+                deferred_insert("Restaurant Audit Log", [entry])
+            else:
+                frappe.get_doc(entry).insert(ignore_permissions=True)
         except Exception:
-            frappe.log_error(frappe.get_traceback(), "Restaurant Audit Log DocType")
+            _log_error_outside_transaction("Restaurant Audit Log DocType")
+            if required:
+                _throw_audit_required()
 
     try:
         frappe.get_doc({

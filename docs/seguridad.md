@@ -64,7 +64,7 @@
 - **Decisión consciente:** no se obliga a que las imágenes sean privadas. Las fotos de áreas y el logo no son datos sensibles y forzarlo podría romper el logo en impresiones y páginas públicas.
 - **Política de privacidad** publicada en `/privacidad` (PR #83) y **token de propiedad** en `/verificacion.txt` (PR #82), ambos comprobados en `https://demo.grintsys.com` (VERIFIED).
 
-**Bitácora de auditoría.** El DocType `Restaurant Audit Log` registra quién hizo cada operación sensible (`pos_auth.py::log_restaurant_audit`) y no tiene permiso de escritura ni de borrado desde la app. 12 DocTypes del módulo tienen `track_changes` (VERIFIED en los JSON de los DocTypes).
+**Bitácora de auditoría.** El DocType `Restaurant Audit Log` registra quién hizo cada operación sensible (`pos_auth.py::log_restaurant_audit`) y no tiene permiso de escritura ni de borrado desde la app. Desde el 10/12/2026 una autorización de supervisor no se guarda si su registro falla, y los intentos rechazados o bloqueados se conservan aunque la petición se revierta (decisión 005, VERIFIED con `test_audit_log_policy`). La reimpresión de comandas exige la autorización en el servidor, no solo en la pantalla (VERIFIED con `test_kds`). 12 DocTypes del módulo tienen `track_changes` (VERIFIED en los JSON de los DocTypes).
 
 ## 4. Configuración insegura
 

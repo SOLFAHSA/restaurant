@@ -5,11 +5,9 @@ Until this patch the POS listed every active sales item outside three fixed grou
 field is created here from its own fixture definition.
 """
 
-import json
-import os
-
 import frappe
-from frappe.custom.doctype.custom_field.custom_field import create_custom_field
+
+from restaurant.patches.fixture_fields import ensure_fixture_field
 
 FIELD = "Item-restaurant_pos_visible"
 # Groups the POS hid before the checkbox existed.
@@ -17,8 +15,7 @@ PREVIOUSLY_HIDDEN_GROUPS = ("Servicios", "Sub-ensambles", "Materia prima")
 
 
 def execute():
-    if not frappe.db.has_column("Item", "restaurant_pos_visible"):
-        create_custom_field("Item", _fixture_definition())
+    ensure_fixture_field(FIELD)
     already_marked = frappe.db.count("Item", {"restaurant_pos_visible": 1})
     if already_marked:
         return  # The checkbox is already in use: respect it.
@@ -38,9 +35,3 @@ def execute():
         frappe.db.set_value("Item", name, "restaurant_pos_visible", 1, update_modified=False)
     frappe.logger("restaurant").info(f"mark_restaurant_pos_items: marked={len(items)}")
 
-
-def _fixture_definition():
-    path = os.path.join(frappe.get_app_path("restaurant", "fixtures"), "custom_field.json")
-    with open(path, encoding="utf-8") as fixture:
-        field = next(row for row in json.load(fixture) if row["name"] == FIELD)
-    return {key: value for key, value in field.items() if key not in ("doctype", "name", "dt", "module")}

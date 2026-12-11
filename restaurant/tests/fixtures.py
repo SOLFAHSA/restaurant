@@ -12,6 +12,8 @@ classes roll back their own transactions.
 import frappe
 from frappe.utils import add_days, flt, nowdate
 
+from restaurant.kds_setup import DEFAULT_STAGES
+
 QA_CUSTOMER = "Consumidor Final"
 QA_POS_PROFILE = "QA Restaurante"
 QA_CASH_MOP = "Efectivo"
@@ -19,11 +21,7 @@ QA_BANK_MOP = "Transferencia bancaria"
 QA_BANK_ACCOUNT_NAME = "Banco QA Restaurante"
 QA_SAR_PREFIX = "000-099-01-.########"
 QA_CAI = "QA-RESTAURANTE-BASELINE"
-QA_STAGES = (
-    ("Preparación", "#9CA3AF", 10),
-    ("Entrega", "#3B82F6", 5),
-    ("Completado", "#22C55E", 0),
-)
+QA_STAGES = DEFAULT_STAGES
 
 _ensured = False
 
@@ -154,9 +152,15 @@ def _ensure_pos_profile(company):
         "cost_center": values.cost_center,
         "write_off_limit": 1,
         "payments": [{"mode_of_payment": QA_CASH_MOP, "default": 1}],
+        "restaurant_tip_account": get_test_tip_account(company),
     })
     profile.insert(ignore_permissions=True, set_name=QA_POS_PROFILE)
     return ["POS Profile"]
+
+
+def get_test_tip_account(company):
+    """Income ledger account for test tips: the company default income account."""
+    return frappe.get_cached_value("Company", company, "default_income_account")
 
 
 def _ensure_cai():
