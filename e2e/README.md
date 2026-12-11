@@ -9,6 +9,9 @@ Pruebas con un navegador real, como las define `docs/pruebas.md`:
 | `tests/configuracion.spec.js` | Parte A-1: el administrador crea un área, dos mesas, coloca una en el mapa, un tipo de orden, una comanda, una pantalla de cocina con tres etapas y una denominación; el mesero no puede configurar. Cada paso revisa el dato real en el servidor y al final borra lo que creó (prefijo «E2E») |
 | `tests/catalogo.spec.js` | Parte A-2: el administrador del catálogo crea tres productos con ISV 15 %, ISV 18 % y exento, cambia un precio, arma un platillo con receta (paquete de productos nativo) y un grupo de opciones; el supervisor de salón no puede crear ni cambiar productos. Borra lo que creó; el platillo con receta queda desactivado, porque su receta no se puede borrar |
 | `tests/mesero.spec.js` | Parte B: el mesero abre una mesa libre con 3 comensales, agrega dos productos seguidos, cambia la cantidad, quita uno, escribe una nota para cocina, consulta la información del producto, envía la cuenta a cocina, revisa los detalles de su orden, la traslada a otra mesa libre y no puede quitar lo que ya está en cocina sin un supervisor. Al final el supervisor cancela la cuenta de prueba (referencia «E2E …»). Si el supervisor de prueba está limitado a su propio empleado, no puede cancelarla: la prueba lo avisa y hay que cancelarla a mano |
+| `tests/cocina.spec.js` | Parte C: el cajero envía un pedido a cocina; la pantalla de preparación lo muestra en la primera etapa y, cuando la cocina marca todos sus productos, el pedido pasa a la etapa de entrega. La pantalla de prueba («E2E …») toma la sucursal de la orden; al final el supervisor cancela la orden y apaga la pantalla |
+| `tests/cierre-caja.spec.js` | Parte D: el cajero cobra una venta en efectivo y cierra la caja desde el menú del POS; si cuenta de más, el POS le avisa la diferencia antes de cerrar. Al contar lo esperado, el turno queda cerrado y el cierre nativo (POS Closing Shift) queda enviado |
+| `tests/reportes.spec.js` | Parte R: el supervisor consulta las ventas por producto del mes y ve el mismo producto más vendido que el reporte nativo, y descarga el Excel; el mesero no tiene acceso a los reportes. Solo lee datos |
 
 Corren contra el sitio de **desarrollo o de prueba** con datos semilla, **nunca contra producción**. La prueba del cajero emite una factura real en ese sitio.
 
@@ -40,7 +43,7 @@ Variables opcionales: `E2E_BRANCH` (sucursal de la configuración; por defecto `
 
 ## Ejecución automática en GitHub Actions (CI)
 
-En cada pull request y en cada push a `feature/modulo-restaurante`, el trabajo **«Pruebas de navegador»** de `.github/workflows/ci.yml` ejecuta las 25 pruebas contra un sitio temporal `test_restaurant`:
+En cada pull request y en cada push a `feature/modulo-restaurante`, el trabajo **«Pruebas de navegador»** de `.github/workflows/ci.yml` ejecuta las 30 pruebas contra un sitio temporal `test_restaurant`:
 
 1. Instala Bench, ERPNext v14 (Grintsys), POS Awesome y el módulo Restaurante mediante la acción local `.github/actions/instalar-bench`, y compila los paquetes del POS (`bench build --app restaurant`).
 2. **Sin secretos de contraseña en GitHub:** genera una contraseña aleatoria efímera en cada corrida (`openssl rand -hex 16`), la protege en el registro con `::add-mask::` y ejecuta `bench --site test_restaurant execute restaurant.tests.e2e_seed.seed` pasándola en `E2E_PASSWORD`. El guion semilla verifica `allow_tests` y rechaza explícitamente el sitio `development` o cualquier entorno de producción.
