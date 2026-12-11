@@ -605,6 +605,17 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
     async cancelCurrentOrder() {
         if (!this.currentOrder.name) {
+            const hasDraftItems = Boolean((this.currentOrder.items || []).length);
+            if (hasDraftItems) {
+                const confirmed = await new Promise(resolve => {
+                    frappe.confirm(
+                        "¿Deseas descartar los productos agregados a esta cuenta sin guardar?",
+                        () => resolve(true),
+                        () => resolve(false)
+                    );
+                });
+                if (!confirmed) return;
+            }
             this.currentOrder = this.createBlankOrder();
             this.selectedLineIndex = -1;
             this.render();
@@ -653,23 +664,62 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     }
 
     openQuickTableNumberModal() {
+        const allTables = [];
+        for (const area of (this.bootstrap?.areas || [])) {
+            for (const tbl of (area.tables || [])) {
+                if (tbl.status === "Inactiva") continue;
+                allTables.push({
+                    name: tbl.name,
+                    table_number: String(tbl.table_number || ""),
+                    area_name: area.area_name || area.name,
+                    area_id: area.name,
+                    status: tbl.status || "Disponible",
+                });
+            }
+        }
         const backdrop = this.createModal(
-            "Ir a Mesa por Número",
+            "Ir a Mesa",
             `
                 <div class="rpos-field">
-                    <label>Ingresa el número o código de la mesa</label>
-                    <input type="text" data-quick-tbl-num placeholder="Ej. 1, 4, Cancha 1...">
+                    <label for="rpos-quick-tbl-input">Selecciona o escribe el número de la mesa</label>
+                    <input id="rpos-quick-tbl-input" type="text" list="rpos-quick-tbl-list" data-quick-tbl-num placeholder="Ej. 1, 4, Terraza 2...">
+                    <datalist id="rpos-quick-tbl-list">
+                        ${allTables.map(t => `<option value="${this.escape(t.table_number)}">${this.escape(t.area_name)} · ${this.escape(t.status)}</option>`).join("")}
+                    </datalist>
                 </div>
+                ${allTables.length ? `
+                <div style="margin-top:10px;">
+                    <div style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:600;">Mesas disponibles y en atención:</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow-y:auto;">
+                        ${allTables.map(t => `
+                            <button type="button" class="rpos-btn-secondary" data-quick-tbl-pick="${this.escape(t.name)}" data-quick-tbl-area="${this.escape(t.area_id)}" style="padding:5px 10px;font-size:12px;">
+                                Mesa ${this.escape(t.table_number)} · ${this.escape(t.area_name)}
+                            </button>
+                        `).join("")}
+                    </div>
+                </div>
+                ` : ""}
             `,
             `
                 <button type="button" class="rpos-btn-secondary" data-modal-close>Cancelar</button>
                 <button type="button" class="rpos-btn-primary" data-quick-tbl-go>Abrir mesa</button>
             `,
-            "420px"
+            "460px"
         );
+        backdrop.querySelectorAll("[data-quick-tbl-pick]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                this.selectedAreaName = btn.dataset.quickTblArea;
+                const tableName = btn.dataset.quickTblPick;
+                backdrop.remove();
+                this.handleTableClick(tableName);
+            });
+        });
         backdrop.querySelector("[data-quick-tbl-go]").addEventListener("click", () => {
             const code = backdrop.querySelector("[data-quick-tbl-num]").value.trim().toLowerCase();
-            if (!code) return;
+            if (!code) {
+                frappe.msgprint("Selecciona una mesa de la lista o escribe su número para abrirla.");
+                return;
+            }
             for (const area of (this.bootstrap?.areas || [])) {
                 const found = (area.tables || []).find(t => String(t.table_number).toLowerCase() === code);
                 if (found) {
@@ -679,7 +729,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     return;
                 }
             }
-            frappe.msgprint("No se encontró una mesa con ese número.");
+            frappe.msgprint("No encontramos una mesa con ese número. Elige una de las mesas mostradas arriba o ábrela desde la pestaña Plano.");
         });
     }
 });
