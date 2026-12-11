@@ -563,23 +563,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     }
 
     formatOrderDateTime(creationStr) {
-        const now = new Date();
-        const localTodayIso = (typeof frappe !== "undefined" && frappe.datetime?.get_today)
-            ? frappe.datetime.get_today()
-            : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-        if (!creationStr) {
-            const hh = String(now.getHours()).padStart(2, "0");
-            const min = String(now.getMinutes()).padStart(2, "0");
-            return { dateLabel: "Hoy", timeLabel: `${hh}:${min}` };
-        }
-        const raw = String(creationStr).trim();
-        const [datePart, timePart = ""] = raw.split(" ");
-        const [yyyy, mm, dd] = (datePart || "").split("-");
-        const dateLabel = datePart === localTodayIso
-            ? "Hoy"
-            : (dd && mm && yyyy ? `${dd}/${mm}/${yyyy}` : (datePart || "Hoy"));
-        const timeLabel = timePart.slice(0, 5);
-        return { dateLabel, timeLabel };
+        // Frappe's own date format and "today", as in every Desk list.
+        if (!creationStr) return { dateLabel: "Hoy", timeLabel: frappe.datetime.now_time().slice(0, 5) };
+        const [datePart, timePart = ""] = String(creationStr).trim().split(" ");
+        const dateLabel = datePart === frappe.datetime.get_today() ? "Hoy" : frappe.datetime.str_to_user(datePart);
+        return { dateLabel, timeLabel: timePart.slice(0, 5) };
     }
 
     formatScheduledRowInfo(schedStr) {
