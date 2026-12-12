@@ -254,12 +254,12 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
                         <div><strong>Usuario solicitante:</strong> ${this.escape(requester)}</div>
                     </div>
                     <div class="rpos-field">
-                        <label>PIN o código de supervisor *</label>
-                        <input type="password" data-sup-pin autocomplete="new-password" placeholder="Ingresa el PIN o código del supervisor">
+                        <label for="rpos-sup-pin">PIN o código de supervisor *</label>
+                        <input id="rpos-sup-pin" type="password" data-sup-pin autocomplete="new-password" placeholder="Ingresa el PIN o código del supervisor">
                     </div>
                     <div class="rpos-field">
-                        <label>${this.escape(options.reasonLabel || "Motivo de cancelación")} ${requireReason ? "*" : "(opcional)"}</label>
-                        <input type="text" data-sup-reason maxlength="180" placeholder="Ej. Error de digitación, solicitud del cliente...">
+                        <label for="rpos-sup-reason">${this.escape(options.reasonLabel || "Motivo de cancelación")} ${requireReason ? "*" : "(opcional)"}</label>
+                        <input id="rpos-sup-reason" type="text" data-sup-reason maxlength="180" placeholder="Ej. Error de digitación, solicitud del cliente...">
                     </div>
                 `,
                 `
@@ -335,8 +335,8 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
                         Esta cuenta está asignada a <strong>${this.escape(waiterLabel)}</strong>. Ingresa tu código/PIN de mesero para abrirla.
                     </div>
                     <div class="rpos-field">
-                        <label>Código / PIN de ${this.escape(waiterLabel)} *</label>
-                        <input type="password" data-waiter-pin autocomplete="off" placeholder="Ingresa el PIN del mesero">
+                        <label for="rpos-waiter-pin">Código / PIN de ${this.escape(waiterLabel)} *</label>
+                        <input id="rpos-waiter-pin" type="password" data-waiter-pin autocomplete="off" placeholder="Ingresa el PIN del mesero">
                     </div>
                 `,
                 `
@@ -480,7 +480,7 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         if (!failed) {
             this.shell.innerHTML = `
                 <section class="rpos-startup" role="status" aria-live="polite" aria-busy="true" aria-label="Cargando">
-                    <img class="leaf-loader-img" src="/assets/frappe/images/leaf.gif" alt="Cargando" style="width:68px;height:68px;">
+                    <img class="leaf-loader-img" src="/assets/frappe/images/leaf.gif" alt="" aria-hidden="true" style="width:68px;height:68px;">
                 </section>`;
             return;
         }

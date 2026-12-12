@@ -47,14 +47,14 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     Cajero: <strong>${this.escape(cashier.full_name)}</strong> (${this.escape(cashier.user)})
                 </div>
                 <div class="rpos-field">
-                    <label>Empresa *</label>
-                    <select data-shift-company>
+                    <label for="rpos-shift-company">Empresa *</label>
+                    <select id="rpos-shift-company" data-shift-company>
                         ${companies.map(c => `<option value="${this.escape(c)}" ${c === defaultCompany ? "selected" : ""}>${this.escape(c)}</option>`).join("")}
                     </select>
                 </div>
                 <div class="rpos-field">
-                    <label>Perfil de Punto de Venta *</label>
-                    <select data-shift-profile></select>
+                    <label for="rpos-shift-profile">Perfil de Punto de Venta *</label>
+                    <select id="rpos-shift-profile" data-shift-profile></select>
                 </div>
                 <div class="rpos-posa-table-wrap">
                     <table class="rpos-posa-table">
@@ -92,7 +92,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     <td class="is-center">
                         <div class="rpos-posa-amount-input">
                             <span>${this.escape(curr)}</span>
-                            <input type="number" step="0.01" min="0" value="0.00" data-open-mop="${this.escape(m.mode_of_payment)}">
+                            <input type="number" step="0.01" min="0" value="0.00" data-open-mop="${this.escape(m.mode_of_payment)}" aria-label="Monto de apertura: ${this.escape(m.mode_of_payment)}">
                         </div>
                     </td>
                 </tr>
@@ -191,16 +191,16 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Modalidad de servicio</label>
-                        <select data-acc-service>
+                        <label for="rpos-acc-service">Modalidad de servicio</label>
+                        <select id="rpos-acc-service" data-acc-service>
                             ${[DINE_IN, "Para llevar", "Entrega"].map(s => `
                                 <option value="${s}" ${initialService === s ? "selected" : ""}>${s}</option>
                             `).join("")}
                         </select>
                     </div>
                     <div class="rpos-field" data-acc-dine-in>
-                        <label>Mesa asignada</label>
-                        <select data-acc-table>
+                        <label for="rpos-acc-table">Mesa asignada</label>
+                        <select id="rpos-acc-table" data-acc-table>
                             <option value="">-- Sin mesa / Venta rápida --</option>
                             ${allTables.map(t => `
                                 <option value="${this.escape(t.name)}" ${initialTable === t.name ? "selected" : ""}>
@@ -212,12 +212,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Nombre de la cuenta u orden</label>
-                        <input type="text" data-acc-name maxlength="140" placeholder="Vacío: la mesa o el número de la orden (ej. 00210)" value="${this.escape(defaultName)}">
+                        <label for="rpos-acc-name">Nombre de la cuenta u orden</label>
+                        <input id="rpos-acc-name" type="text" data-acc-name maxlength="140" placeholder="Vacío: la mesa o el número de la orden (ej. 00210)" value="${this.escape(defaultName)}">
                     </div>
                     <div class="rpos-field">
-                        <label>Mesero que atenderá ${perms.is_waiter_only && !linkedWaiterName ? "(opcional)" : "*"}</label>
-                        <select data-acc-waiter ${linkedWaiterName ? "disabled" : ""}>
+                        <label for="rpos-acc-waiter">Mesero que atenderá ${perms.is_waiter_only && !linkedWaiterName ? "(opcional)" : "*"}</label>
+                        <select id="rpos-acc-waiter" data-acc-waiter ${linkedWaiterName ? "disabled" : ""}>
                             <option value="">-- Seleccionar mesero --</option>
                             ${waiters.map(w => `
                                 <option value="${this.escape(w.name)}" ${defaultWaiterVal === w.name ? "selected" : ""}>
@@ -229,8 +229,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 </div>
                 <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Cliente *</label>
-                        <select data-acc-customer>
+                        <label for="rpos-acc-customer">Cliente *</label>
+                        <select id="rpos-acc-customer" data-acc-customer>
                             ${customers.map(c => `
                                 <option value="${this.escape(c.name)}" data-rtn="${this.escape(c.tax_id || "")}" ${(isEdit ? this.currentOrder.customer : customers[0]?.name) === c.name ? "selected" : ""}>
                                     ${this.escape(c.customer_name)} ${c.tax_id ? `· RTN: ${this.escape(c.tax_id)}` : ""}
@@ -239,18 +239,18 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </select>
                     </div>
                     <div class="rpos-field">
-                        <label>RTN del cliente (Control Fiscal SAR)</label>
-                        <input type="text" data-acc-rtn maxlength="60" placeholder="Ej. 08011999123456" value="${this.escape(isEdit ? this.currentOrder.tax_id : (customers[0]?.tax_id || ""))}">
+                        <label for="rpos-acc-rtn">RTN del cliente (Control Fiscal SAR)</label>
+                        <input id="rpos-acc-rtn" type="text" data-acc-rtn maxlength="60" placeholder="Ej. 08011999123456" value="${this.escape(isEdit ? this.currentOrder.tax_id : (customers[0]?.tax_id || ""))}">
                     </div>
                 </div>
                 <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Referencia (opcional)</label>
-                        <input type="text" data-acc-ref maxlength="140" placeholder="Ej. Cumpleaños, terraza norte, ventana..." value="${this.escape(isEdit ? this.currentOrder.reference_note : "")}">
+                        <label for="rpos-acc-ref">Referencia (opcional)</label>
+                        <input id="rpos-acc-ref" type="text" data-acc-ref maxlength="140" placeholder="Ej. Cumpleaños, terraza norte, ventana..." value="${this.escape(isEdit ? this.currentOrder.reference_note : "")}">
                     </div>
                     <div class="rpos-field" data-acc-dine-in>
-                        <label>Invitados</label>
-                        <input type="number" min="1" max="200" data-acc-guests value="${isEdit ? (this.currentOrder.guests || 1) : 1}">
+                        <label for="rpos-acc-guests">Invitados</label>
+                        <input id="rpos-acc-guests" type="number" min="1" max="200" data-acc-guests value="${isEdit ? (this.currentOrder.guests || 1) : 1}">
                     </div>
                 </div>
             `,
@@ -457,7 +457,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     `).join("")}
                 </div>
                 <div class="rpos-field">
-                    <textarea rows="4" data-note-text placeholder="Escribe el comentario o instrucción para cocina...">${this.escape(line.note || "")}</textarea>
+                    <label for="rpos-note-text">Comentario o instrucción para cocina</label>
+                    <textarea id="rpos-note-text" rows="4" data-note-text placeholder="Escribe el comentario o instrucción para cocina...">${this.escape(line.note || "")}</textarea>
                 </div>
             `,
             `
@@ -553,7 +554,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 </div>
                 <div class="rpos-modal-body" style="padding:6px 22px 16px;">
                     <div style="margin-bottom:12px;">
-                        <input type="text" data-order-name-inp maxlength="140" value="${this.escape(initialVal)}" placeholder="Vacío: número de la orden (ej. 00210)" style="font-size:16.5px;font-weight:500;color:#0f172a;background:#ffffff;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;width:100%;outline:none;">
+                        <label for="rpos-order-name-inp">Nombre de la orden</label>
+                        <input id="rpos-order-name-inp" type="text" data-order-name-inp maxlength="140" value="${this.escape(initialVal)}" placeholder="Vacío: número de la orden (ej. 00210)" style="font-size:16.5px;font-weight:500;color:#0f172a;background:#ffffff;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;width:100%;outline:none;">
                     </div>
                 </div>
                 <div class="rpos-modal-footer" style="border-top:none;background:#ffffff;padding:6px 22px 22px;justify-content:flex-start;gap:10px;">
@@ -775,7 +777,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <h3 style="margin:0;font-size:18px;">Elige un cliente</h3>
                     </div>
                     <div style="display:flex;align-items:center;gap:10px;flex:1;max-width:300px;">
-                        <input type="search" data-cust-search-inp placeholder="🔍 Buscar clientes..." style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:13.5px;">
+                        <input type="search" data-cust-search-inp aria-label="Buscar clientes" placeholder="🔍 Buscar clientes..." style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:13.5px;">
                     </div>
                 </div>
                 <div class="rpos-modal-body" style="padding:0;min-height:360px;max-height:460px;overflow-y:auto;" data-cust-body></div>
@@ -804,26 +806,26 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <h4 style="margin:0 0 14px;font-size:15px;">Editar cliente · ${this.escape(editingCustomer.customer_name)}</h4>
                         <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:12px;">
                             <div class="rpos-field">
-                                <label>Nombre o Razón Social *</label>
-                                <input type="text" data-edit-cust-name value="${this.escape(editingCustomer.customer_name || "")}" placeholder="Ej. Juan Padilla">
+                                <label for="rpos-edit-cust-name">Nombre o Razón Social *</label>
+                                <input id="rpos-edit-cust-name" type="text" data-edit-cust-name value="${this.escape(editingCustomer.customer_name || "")}" placeholder="Ej. Juan Padilla">
                             </div>
                             <div class="rpos-field">
-                                <label>RTN Fiscal (SAR)</label>
-                                <input type="text" data-edit-cust-rtn value="${this.escape(editingCustomer.tax_id || "")}" placeholder="Ej. 08011999123456">
+                                <label for="rpos-edit-cust-rtn">RTN Fiscal (SAR)</label>
+                                <input id="rpos-edit-cust-rtn" type="text" data-edit-cust-rtn value="${this.escape(editingCustomer.tax_id || "")}" placeholder="Ej. 08011999123456">
                             </div>
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
                             <div class="rpos-field">
-                                <label>Dirección / Ciudad</label>
-                                <input type="text" data-edit-cust-address value="${this.escape(editingCustomer.address || "")}" placeholder="Ej. sps, Honduras">
+                                <label for="rpos-edit-cust-address">Dirección / Ciudad</label>
+                                <input id="rpos-edit-cust-address" type="text" data-edit-cust-address value="${this.escape(editingCustomer.address || "")}" placeholder="Ej. sps, Honduras">
                             </div>
                             <div class="rpos-field">
-                                <label>Correo electrónico</label>
-                                <input type="email" data-edit-cust-email value="${this.escape(editingCustomer.email_id || "")}" placeholder="correo@ejemplo.com">
+                                <label for="rpos-edit-cust-email">Correo electrónico</label>
+                                <input id="rpos-edit-cust-email" type="email" data-edit-cust-email value="${this.escape(editingCustomer.email_id || "")}" placeholder="correo@ejemplo.com">
                             </div>
                             <div class="rpos-field">
-                                <label>Teléfono / Celular</label>
-                                <input type="text" data-edit-cust-phone value="${this.escape(editingCustomer.mobile_no || "")}" placeholder="+504 ...">
+                                <label for="rpos-edit-cust-phone">Teléfono / Celular</label>
+                                <input id="rpos-edit-cust-phone" type="text" data-edit-cust-phone value="${this.escape(editingCustomer.mobile_no || "")}" placeholder="+504 ...">
                             </div>
                         </div>
                         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
@@ -1032,8 +1034,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     `).join("")}
                 </div>
                 <div class="rpos-field">
-                    <label>O monto fijo de propina (L)</label>
-                    <input type="number" step="0.01" min="0" data-tip-custom value="${Number(this.currentOrder.tip_amount || 0).toFixed(2)}">
+                    <label for="rpos-tip-custom">O monto fijo de propina (L)</label>
+                    <input id="rpos-tip-custom" type="number" step="0.01" min="0" data-tip-custom value="${Number(this.currentOrder.tip_amount || 0).toFixed(2)}">
                 </div>
             `,
             `

@@ -438,8 +438,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             "Nota general para el cliente / factura",
             `
                 <div class="rpos-field">
-                    <label>Observación general de la cuenta</label>
-                    <textarea rows="3" data-cust-note-txt>${this.escape(this.currentOrder.customer_note || "")}</textarea>
+                    <label for="rpos-cust-note">Observación general de la cuenta</label>
+                    <textarea id="rpos-cust-note" rows="3" data-cust-note-txt>${this.escape(this.currentOrder.customer_note || "")}</textarea>
                 </div>
             `,
             `
@@ -461,8 +461,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             "Seleccionar Lista de Precios",
             `
                 <div class="rpos-field">
-                    <label>Lista de precios activa</label>
-                    <select data-pl-select>
+                    <label for="rpos-pl-select">Lista de precios activa</label>
+                    <select id="rpos-pl-select" data-pl-select>
                         ${lists.map(pl => `<option value="${this.escape(pl.name)}" ${this.currentOrder.selling_price_list === pl.name ? "selected" : ""}>${this.escape(pl.name)}</option>`).join("")}
                     </select>
                 </div>

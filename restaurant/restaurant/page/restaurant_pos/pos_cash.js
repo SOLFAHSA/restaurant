@@ -18,20 +18,20 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Tipo *</label>
-                        <select data-cm-type>
+                        <label for="rpos-cm-type">Tipo *</label>
+                        <select id="rpos-cm-type" data-cm-type>
                             <option value="Retiro">Retiro</option>
                             <option value="Ingreso">Ingreso</option>
                         </select>
                     </div>
                     <div class="rpos-field">
-                        <label>Monto *</label>
-                        <input type="number" step="any" min="0.01" data-cm-amount placeholder="0.00">
+                        <label for="rpos-cm-amount">Monto *</label>
+                        <input id="rpos-cm-amount" type="number" step="any" min="0.01" data-cm-amount placeholder="0.00">
                     </div>
                 </div>
                 <div class="rpos-field">
-                    <label>Nota *</label>
-                    <input type="text" data-cm-note placeholder="Ej. Cambio sencillo para caja, pago proveedor menor, retiro parcial...">
+                    <label for="rpos-cm-note">Nota *</label>
+                    <input id="rpos-cm-note" type="text" data-cm-note placeholder="Ej. Cambio sencillo para caja, pago proveedor menor, retiro parcial...">
                 </div>
 
                 ${(data.movements || []).length ? `
@@ -285,17 +285,17 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `;
         };
 
-        const renderInputField = (r) => {
+        const renderInputField = (r, index) => {
             const mopEsc = this.escape(r.mode_of_payment);
             const isCash = isCashRow(r);
             const expectedVal = Number(r.expected_amount || 0);
             const closingVal = Number(r.closing_amount ?? expectedVal);
             return `
                 <div class="rpos-close-input-col">
-                    <label class="rpos-close-input-lbl">${isCash ? "Conteo de efectivo" : mopEsc}</label>
+                    <label class="rpos-close-input-lbl" for="rpos-close-mop-${index}">${isCash ? "Conteo de efectivo" : mopEsc}</label>
                     <div class="rpos-close-input-row">
                         <div class="rpos-close-input-box">
-                            <input type="number" step="0.01" min="0"
+                            <input id="rpos-close-mop-${index}" type="number" step="0.01" min="0"
                                 data-close-mop="${mopEsc}"
                                 data-expected="${expectedVal}"
                                 value="${closingVal.toFixed(2)}">
@@ -328,8 +328,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         ${displayRows.map(renderInputField).join("")}
                     </div>
                     <div class="rpos-close-note-wrap">
-                        <label class="rpos-close-input-lbl">Nota de cierre</label>
-                        <textarea class="rpos-input rpos-close-note" rows="2" data-close-note placeholder="Agregar una nota de cierre..."></textarea>
+                        <label class="rpos-close-input-lbl" for="rpos-close-note">Nota de cierre</label>
+                        <textarea id="rpos-close-note" class="rpos-input rpos-close-note" rows="2" data-close-note placeholder="Agregar una nota de cierre..."></textarea>
                     </div>
                     <div class="rpos-close-warn-overlay" data-close-warn hidden>
                         <div class="rpos-close-warn-card">
@@ -838,7 +838,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     <span class="rpos-arq-denom-label">${this.escape(d.denomination_label)}</span>
                     <div class="rpos-arq-stepper">
                         <button type="button" class="rpos-arq-step-btn" data-denom-dec="${d.idx}" aria-label="Restar 1">-</button>
-                        <input type="number" min="0" step="1" class="rpos-arq-qty-input" data-denom-qty="${d.idx}" value="${d.quantity}">
+                        <input type="number" min="0" step="1" class="rpos-arq-qty-input" data-denom-qty="${d.idx}" value="${d.quantity}" aria-label="Cantidad de ${this.escape(d.denomination_label)}">
                         <button type="button" class="rpos-arq-step-btn" data-denom-inc="${d.idx}" aria-label="Sumar 1">+</button>
                     </div>
                     <span class="rpos-arq-denom-sub" data-denom-sub="${d.idx}">${this.escape(formatCurrency(d.quantity * d.unit_value))}</span>
@@ -872,19 +872,19 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <div class="rpos-arq-det-list">
                             ${rows.map((row, rIdx) => `
                                 <div class="rpos-arq-det-row">
-                                    <input type="text" class="rpos-arq-det-inp" list="${listId}"
+                                    <input type="text" class="rpos-arq-det-inp" list="${listId}" aria-label="${firstColLabel}: ${this.escape(mop)}"
                                         placeholder="${firstPlaceholder}"
                                         data-arq-det-mop="${this.escape(mop)}"
                                         data-arq-det-idx="${rIdx}"
                                         data-arq-det-field="${firstFieldKey}"
                                         value="${this.escape(row[firstFieldKey] || "")}">
-                                    <input type="text" class="rpos-arq-det-inp"
+                                    <input type="text" class="rpos-arq-det-inp" aria-label="Referencia: ${this.escape(mop)}"
                                         placeholder="Núm. referencia"
                                         data-arq-det-mop="${this.escape(mop)}"
                                         data-arq-det-idx="${rIdx}"
                                         data-arq-det-field="reference"
                                         value="${this.escape(row.reference || "")}">
-                                    <input type="number" step="0.01" min="0" class="rpos-arq-det-amt"
+                                    <input type="number" step="0.01" min="0" class="rpos-arq-det-amt" aria-label="Monto: ${this.escape(mop)}"
                                         data-arq-det-mop="${this.escape(mop)}"
                                         data-arq-det-idx="${rIdx}"
                                         data-arq-det-field="amount"
@@ -993,7 +993,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                             <td class="num">${this.escape(formatCurrency(m.sales_amount))}</td>
                                             ${hideExpected ? "" : `<td class="num"><strong>${this.escape(formatCurrency(m.expected_amount))}</strong></td>`}
                                             <td class="num">
-                                                <input type="number" step="0.01" min="0"
+                                                <input type="number" step="0.01" min="0" aria-label="Monto contado: ${this.escape(m.mode_of_payment)}"
                                                     class="rpos-arq-counted-inp"
                                                     data-arq-mop-counted="${this.escape(m.mode_of_payment)}"
                                                     value="${m.counted_amount.toFixed(2)}"
@@ -1016,12 +1016,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                 </span>
                             </div>
                             <div class="rpos-arq-mv-form">
-                                <select class="rpos-input" data-arq-mv-type>
+                                <select class="rpos-input" data-arq-mv-type aria-label="Tipo de movimiento">
                                     <option value="Retiro">Egreso / Retiro (-)</option>
                                     <option value="Ingreso">Ingreso Extra (+)</option>
                                 </select>
-                                <input type="number" step="0.01" min="0.01" class="rpos-input" data-arq-mv-amount placeholder="Monto (L)">
-                                <input type="text" class="rpos-input" data-arq-mv-note placeholder="Motivo (ej. Compra de hielo / Fondo extra)">
+                                <input type="number" step="0.01" min="0.01" class="rpos-input" data-arq-mv-amount aria-label="Monto del movimiento en lempiras" placeholder="Monto (L)">
+                                <input type="text" class="rpos-input" data-arq-mv-note aria-label="Motivo del movimiento" placeholder="Motivo (ej. Compra de hielo / Fondo extra)">
                                 <button type="button" class="rpos-btn rpos-btn-primary" data-arq-mv-add>Agregar</button>
                             </div>
                             <div class="rpos-arq-mv-list">
@@ -1046,7 +1046,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <div class="rpos-arq-card-head">
                                 <h4 class="rpos-arq-card-title"><span class="rpos-arq-step-badge">4</span> Observaciones e Historial del Turno</h4>
                             </div>
-                            <textarea class="rpos-input" rows="2" data-arq-notes placeholder="Observaciones del arqueo (motivo de diferencia, billetes deteriorados, cierre de datafono, etc.)">${this.escape(notesText)}</textarea>
+                            <label for="rpos-arq-notes">Observaciones del arqueo</label>
+                            <textarea id="rpos-arq-notes" class="rpos-input" rows="2" data-arq-notes placeholder="Observaciones del arqueo (motivo de diferencia, billetes deteriorados, cierre de datafono, etc.)">${this.escape(notesText)}</textarea>
                             ${(snapshot.recent_counts || []).length ? `
                                 <div style="margin-top:8px;font-size:11.5px;color:#475569;">
                                     <strong>Arqueos previos en este turno:</strong>

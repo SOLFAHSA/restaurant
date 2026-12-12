@@ -670,8 +670,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `
                 <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Cliente a facturar *</label>
-                        <select data-pay-customer>
+                        <label for="rpos-pay-customer">Cliente a facturar *</label>
+                        <select id="rpos-pay-customer" data-pay-customer>
                             ${customers.map(c => `
                                 <option value="${this.escape(c.name)}"
                                     data-rtn="${this.escape(c.tax_id || "")}"
@@ -686,8 +686,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </select>
                     </div>
                     <div class="rpos-field">
-                        <label>RTN del Cliente (Control Fiscal SAR)</label>
-                        <input type="text" data-pay-rtn maxlength="60" placeholder="0801..." value="${this.escape(this.currentOrder.tax_id || "")}">
+                        <label for="rpos-pay-rtn">RTN del Cliente (Control Fiscal SAR)</label>
+                        <input id="rpos-pay-rtn" type="text" data-pay-rtn maxlength="60" placeholder="0801..." value="${this.escape(this.currentOrder.tax_id || "")}">
                     </div>
                 </div>
 
@@ -695,27 +695,27 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
                 <div style="display:grid;grid-template-columns:${this.getRposConfig().tips_enabled !== 0 ? "1fr 1fr" : "1fr"};gap:12px;">
                     <div class="rpos-field">
-                        <label>Método de pago</label>
-                        <select data-pay-mop>
+                        <label for="rpos-pay-mop">Método de pago</label>
+                        <select id="rpos-pay-mop" data-pay-mop>
                             ${mops.map((m, idx) => `<option value="${this.escape(m.name)}" ${idx === 0 ? "selected" : ""}>${this.escape(m.name)}</option>`).join("")}
                         </select>
                     </div>
                     ${this.getRposConfig().tips_enabled !== 0 ? `
                         <div class="rpos-field">
-                            <label>Servicio sugerido / Propina (L)</label>
-                            <input type="number" step="0.01" min="0" data-pay-tip value="${Number(this.currentOrder.tip_amount || 0).toFixed(2)}">
+                            <label for="rpos-pay-tip">Servicio sugerido / Propina (L)</label>
+                            <input id="rpos-pay-tip" type="number" step="0.01" min="0" data-pay-tip value="${Number(this.currentOrder.tip_amount || 0).toFixed(2)}">
                         </div>
                     ` : `<input type="hidden" data-pay-tip value="0">`}
                 </div>
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="rpos-field">
-                        <label>Monto recibido (L)</label>
-                        <input type="number" step="0.01" min="0" data-pay-tendered value="${Number(this.currentOrder.grand_total).toFixed(2)}">
+                        <label for="rpos-pay-tendered">Monto recibido (L)</label>
+                        <input id="rpos-pay-tendered" type="number" step="0.01" min="0" data-pay-tendered value="${Number(this.currentOrder.grand_total).toFixed(2)}">
                     </div>
                     <div class="rpos-field">
-                        <label>Cambio a entregar</label>
-                        <input type="text" data-pay-change readonly value="L 0.00" style="color:#16a34a;font-weight:800;">
+                        <label for="rpos-pay-change">Cambio a entregar</label>
+                        <input id="rpos-pay-change" type="text" data-pay-change readonly value="L 0.00" style="color:#16a34a;font-weight:800;">
                     </div>
                 </div>
 
@@ -725,20 +725,20 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </label>
                     <div data-pay-exo-box style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding:10px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;">
                         <div class="rpos-field" style="margin:0;">
-                            <label>No. OC Exenta</label>
-                            <input type="text" data-pay-oc-exenta placeholder="Opcional">
+                            <label for="rpos-pay-oc-exenta">No. OC Exenta</label>
+                            <input id="rpos-pay-oc-exenta" type="text" data-pay-oc-exenta placeholder="Opcional">
                         </div>
                         <div class="rpos-field" style="margin:0;">
-                            <label>No. CR Exonerado</label>
-                            <input type="text" data-pay-cr-exo placeholder="Constancia Exonerados">
+                            <label for="rpos-pay-cr-exo">No. CR Exonerado</label>
+                            <input id="rpos-pay-cr-exo" type="text" data-pay-cr-exo placeholder="Constancia Exonerados">
                         </div>
                         <div class="rpos-field" style="margin:0;">
-                            <label>No. Reg. Sec. Agro (SAG)</label>
-                            <input type="text" data-pay-reg-sag placeholder="Registro SAG">
+                            <label for="rpos-pay-reg-sag">No. Reg. Sec. Agro (SAG)</label>
+                            <input id="rpos-pay-reg-sag" type="text" data-pay-reg-sag placeholder="Registro SAG">
                         </div>
                         <div class="rpos-field" style="margin:0;">
-                            <label>No. Carnet Diplomático</label>
-                            <input type="text" data-pay-carnet placeholder="Opcional">
+                            <label for="rpos-pay-carnet">No. Carnet Diplomático</label>
+                            <input id="rpos-pay-carnet" type="text" data-pay-carnet placeholder="Opcional">
                         </div>
                     </div>
                 </div>
