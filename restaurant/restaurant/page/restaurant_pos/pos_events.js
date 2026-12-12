@@ -122,8 +122,20 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             });
         });
 
+        const bindActivate = (el, handler) => {
+            el.addEventListener("click", handler);
+            if (el.getAttribute("role") === "button") {
+                el.addEventListener("keydown", e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handler(e);
+                    }
+                });
+            }
+        };
+
         this.shell.querySelectorAll("[data-item-code]").forEach(card => {
-            card.addEventListener("click", () => {
+            bindActivate(card, () => {
                 const itemCode = card.dataset.itemCode;
                 const item = (this.bootstrap?.items || []).find(i => i.item_code === itemCode);
                 if (item) this.handleProductClick(item);
@@ -131,7 +143,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         });
 
         this.shell.querySelectorAll("[data-line-idx]").forEach(lineEl => {
-            lineEl.addEventListener("click", () => {
+            bindActivate(lineEl, () => {
                 this.selectedLineIndex = Number(lineEl.dataset.lineIdx);
                 this.numpadBuffer = "";
                 this.render();
@@ -153,10 +165,19 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         });
 
         this.shell.querySelectorAll("[data-action]").forEach(el => {
-            el.addEventListener("click", e => {
+            const trigger = e => {
                 e.stopPropagation();
                 this.handleAction(el.dataset.action, el);
-            });
+            };
+            el.addEventListener("click", trigger);
+            if (el.getAttribute("role") === "button") {
+                el.addEventListener("keydown", e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        trigger(e);
+                    }
+                });
+            }
         });
     }
 

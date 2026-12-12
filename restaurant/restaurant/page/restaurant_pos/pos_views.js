@@ -58,7 +58,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <span class="rpos-search-icon">
                                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             </span>
-                            <input type="search" class="rpos-prod-search" placeholder="Buscar producto..." value="${this.escape(this.productSearch)}">
+                            <input type="search" class="rpos-prod-search" aria-label="Buscar producto" placeholder="Buscar producto..." value="${this.escape(this.productSearch)}">
                         </div>
                     ` : ""}
                     <button type="button" class="rpos-icon-btn is-borderless" data-action="open-kds" title="Cocina KDS / Pantalla">
@@ -349,7 +349,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const isCancelled = Boolean(line.is_cancelled) || line.kds_status === "Cancelado";
             const isSent = this.isSentToKitchenLine(line);
             return `
-                            <div class="rpos-line ${idx === this.selectedLineIndex ? "is-selected" : ""} ${isCancelled ? "is-cancelled" : ""}" data-line-idx="${idx}" ${isCancelled ? `style="opacity:0.65;"` : ""}>
+                            <div class="rpos-line ${idx === this.selectedLineIndex ? "is-selected" : ""} ${isCancelled ? "is-cancelled" : ""}" role="button" tabindex="0" data-line-idx="${idx}" ${isCancelled ? `style="opacity:0.65;"` : ""}>
                                 <div class="rpos-line-main" ${isCancelled ? `style="text-decoration:line-through;color:#b91c1c;"` : ""}>
                                     <span class="rpos-line-qty">${Number(line.qty).toLocaleString("es-HN")}</span>
                                     <span class="rpos-line-name">
@@ -385,7 +385,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <span>${this.formatMoney(this.currentOrder.tax_amount)}</span>
                         </div>
                         ${this.getRposConfig().tips_enabled !== 0 ? `
-                            <div class="rpos-totals-row is-tip" data-action="open-tip-modal" title="Clic para configurar Servicio sugerido o Propina">
+                            <div class="rpos-totals-row is-tip" role="button" tabindex="0" data-action="open-tip-modal" title="Clic para configurar Servicio sugerido o Propina">
                                 <span>Servicio sugerido / Propina ${this.currentOrder.tip_percentage > 0 ? `(${this.currentOrder.tip_percentage}%)` : ""} ✎</span>
                                 <span>${this.formatMoney(this.currentOrder.tip_amount)}</span>
                             </div>
@@ -403,7 +403,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </div>
                     ` : ""}
 
-                    <div class="rpos-controls-grid" style="grid-template-columns:minmax(60px,0.9fr) minmax(44px,0.65fr) minmax(96px,1.25fr) 38px minmax(96px,1.25fr) 34px;gap:4px;">
+                    <div class="rpos-controls-grid">
                         <button type="button" class="rpos-ctrl-btn" data-action="open-customer-modal" title="Cliente: ${this.escape(this.currentOrder.customer_name)} (RTN: ${this.escape(this.currentOrder.tax_id || "N/A")})" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                             ${this.escape(customerBtnLabel)}
                         </button>
@@ -490,7 +490,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     const hasPhoto = showProdImgs && Boolean(item.image);
                     const priceTxt = this.formatDisplayItemPrice(item);
                     return `
-                                <div class="rpos-prod-card ${hasPhoto ? "has-photo" : ""}"
+                                <div class="rpos-prod-card ${hasPhoto ? "has-photo" : ""}" role="button" tabindex="0"
                                      data-item-code="${this.escape(item.item_code)}"
                                      style="border-bottom-color:${this.escape(item.color || "#EC4899")};">
                                     ${hasPhoto ? `
@@ -535,6 +535,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                     <input type="search"
                                            class="rpos-cat-search-input"
                                            data-category-search
+                                           aria-label="Buscar categoría"
                                            placeholder="Buscar categoría..."
                                            value="${this.escape(this.categorySearch || "")}"
                                            style="min-width:140px;max-width:170px;height:40px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;background:#ffffff;color:#0f172a;">
@@ -699,7 +700,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <span class="rpos-orders-search-icon" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             </span>
-                            <input type="search" class="form-control rpos-order-search" placeholder="Buscar órdenes..." value="${this.escape(this.orderSearch)}">
+                            <input type="search" class="form-control rpos-order-search" aria-label="Buscar órdenes" placeholder="Buscar órdenes..." value="${this.escape(this.orderSearch)}">
                             <select class="form-control rpos-order-status-select" aria-label="Estado de orden">
                                 <option value="En curso" ${this.orderStatusFilter === "En curso" ? "selected" : ""}>Activo</option>
                                 <option value="Facturada" ${this.orderStatusFilter === "Facturada" ? "selected" : ""}>Facturadas</option>

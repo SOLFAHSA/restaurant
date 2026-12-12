@@ -155,7 +155,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         if (!stations.length) return;
         const tickets = stations.map(([station, lines]) => `
             <section style="page-break-after:always;font-family:monospace;font-size:13px;width:${jobs[station].paper_width_mm === "58mm" ? 200 : 280}px;">
-                ${jobs[station].logo_url ? `<div style="text-align:center;margin-bottom:6px;"><img src="${this.escape(new URL(jobs[station].logo_url, window.location.origin).href)}" alt="" style="max-width:70%;max-height:90px;filter:grayscale(1) contrast(1.4);"></div>` : ""}
+                ${jobs[station].logo_url ? `<div style="text-align:center;margin-bottom:6px;"><img src="${this.escape(new URL(jobs[station].logo_url, window.location.origin).href)}" alt="Logo de ${this.escape(station)}" style="max-width:70%;max-height:90px;filter:grayscale(1) contrast(1.4);"></div>` : ""}
                 <h3 style="text-align:center;margin:0 0 4px;">COMANDA N° ${this.escape(jobs[station].ticket_number)}</h3>
                 <div style="text-align:center;font-weight:bold;margin-bottom:4px;">${this.escape(station).toUpperCase()}</div>
                 <div>Orden: ${this.escape(order.name)} · Envío ${this.escape(result.send_number)}${result.reprint ? " (REIMPRESIÓN)" : ""}</div>
