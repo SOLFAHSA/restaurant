@@ -32,12 +32,15 @@ async function assertNoHorizontalOverflow(page, label) {
     ).toBeLessThanOrEqual(metrics.clientWidth + 2);
 }
 
-async function assertImagesHaveAlt(page, label) {
-    const missingAlt = await page.evaluate(() =>
-        [...document.querySelectorAll("img")]
+async function assertImagesHaveAlt(page, label, scopeSelector) {
+    // Check only images rendered by our app container; Frappe's core Desk navbar logo is outside our repo.
+    const missingAlt = await page.evaluate(selector => {
+        const scope = document.querySelector(selector);
+        if (!scope) return [];
+        return [...scope.querySelectorAll("img")]
             .filter(img => !img.hasAttribute("alt"))
-            .map(img => img.getAttribute("src") || "(sin src)"),
-    );
+            .map(img => img.getAttribute("src") || "(sin src)");
+    }, scopeSelector);
     expect(missingAlt, `${label}: imágenes sin atributo alt`).toEqual([]);
 }
 
@@ -58,7 +61,7 @@ test.describe("Accesibilidad básica y diseño móvil a 360 px", () => {
             await page.goto(url);
             await page.locator(readySelector).first().waitFor({ state: "visible" });
             await assertNoHorizontalOverflow(page, label);
-            await assertImagesHaveAlt(page, label);
+            await assertImagesHaveAlt(page, label, readySelector);
         }
     });
 
