@@ -48,6 +48,9 @@ def ensure_link_permissions():
     ensure_exact_sar_rounding()
     ensure_restaurant_role_profiles()
     ensure_waiter_module_profile()
+    from restaurant.website_seo import ensure_website_seo_settings
+
+    ensure_website_seo_settings()
 
 
 def ensure_restaurant_operational_permissions():
