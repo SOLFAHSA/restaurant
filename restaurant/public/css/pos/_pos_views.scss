@@ -375,7 +375,7 @@
 /* Action Controls + Keypad */
 .rpos-controls-grid {
     display: grid;
-    grid-template-columns: minmax(64px, 0.9fr) minmax(46px, 0.65fr) minmax(118px, 1.45fr) minmax(100px, 1.35fr) minmax(76px, 0.95fr) 34px;
+    grid-template-columns: minmax(60px, 0.9fr) minmax(44px, 0.65fr) minmax(96px, 1.25fr) 38px minmax(96px, 1.25fr) 34px;
     gap: 4px;
     padding: 6px 8px;
     background: #ffffff;
