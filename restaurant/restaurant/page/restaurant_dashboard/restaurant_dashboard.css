@@ -192,8 +192,11 @@
 @media (max-width: 480px) {
     .rd-kpis, .rd-shortcuts { grid-template-columns: minmax(0, 1fr); }
     .rd-card-head { flex-wrap: wrap; }
-    .rd-page { padding: 12px 4px 24px; }
+    .rd-page { padding: 12px 4px 24px; max-width: 100%; overflow-x: clip; }
     .rd-card { padding: 12px; }
+    .rd-table-wrap { display: block; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .rd-table { min-width: 0; font-size: 12px; }
+    .rd-table th, .rd-table td { padding: 6px 8px; }
     .rd-chart-card .frappe-chart,
     .rd-chart-card .chart-container { max-width: 100%; overflow-x: auto; }
 }
