@@ -42,7 +42,7 @@ jobs:
 
       # Pure screen logic only; the other files in tests/ui drive a real browser with a login.
       - name: 3. Correr las pruebas unitarias de la pantalla del POS
-        run: node --test restaurant/tests/ui/precuenta_state.cjs restaurant/tests/ui/order_presets.cjs restaurant/tests/ui/pos_messages.cjs restaurant/tests/ui/order_titles.cjs restaurant/tests/ui/ux_principles.cjs
+        run: node --test restaurant/tests/ui/precuenta_state.cjs restaurant/tests/ui/order_presets.cjs restaurant/tests/ui/pos_messages.cjs restaurant/tests/ui/order_titles.cjs restaurant/tests/ui/ux_principles.cjs restaurant/tests/ui/accessibility_wcag.cjs
 
       - name: 3. Revisar que las pruebas de extremo a extremo se puedan cargar
         if: hashFiles('e2e/package-lock.json') != ''
