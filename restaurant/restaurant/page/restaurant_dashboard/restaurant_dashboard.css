@@ -101,7 +101,8 @@
 /* Layout rows */
 .rd-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
 .rd-row-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.rd-chart { min-height: 250px; }
+.rd-chart { min-height: 250px; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.rd-chart svg { max-width: 100%; }
 .rd-peak {
     flex: none; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; color: #fff;
     background: linear-gradient(90deg, var(--rd-navy), var(--rd-green));
@@ -191,4 +192,8 @@
 @media (max-width: 480px) {
     .rd-kpis, .rd-shortcuts { grid-template-columns: minmax(0, 1fr); }
     .rd-card-head { flex-wrap: wrap; }
+    .rd-page { padding: 12px 4px 24px; }
+    .rd-card { padding: 12px; }
+    .rd-chart-card .frappe-chart,
+    .rd-chart-card .chart-container { max-width: 100%; overflow-x: auto; }
 }

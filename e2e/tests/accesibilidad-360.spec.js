@@ -5,13 +5,30 @@ const { login } = require("./helpers");
 const MOBILE_VIEWPORT = { width: 360, height: 640 };
 
 async function assertNoHorizontalOverflow(page, label) {
-    const metrics = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-    }));
+    const metrics = await page.evaluate(() => {
+        const clientWidth = document.documentElement.clientWidth;
+        const culprits = [...document.querySelectorAll("*")]
+            .map(el => {
+                const rect = el.getBoundingClientRect();
+                return {
+                    tag: el.tagName.toLowerCase(),
+                    cls: String(el.className || "").slice(0, 60),
+                    right: Math.round(rect.right),
+                    width: Math.round(rect.width),
+                };
+            })
+            .filter(item => item.right > clientWidth + 2)
+            .sort((a, b) => b.right - a.right)
+            .slice(0, 5);
+        return {
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth,
+            culprits,
+        };
+    });
     expect(
         metrics.scrollWidth,
-        `${label}: desbordamiento horizontal a 360 px (${metrics.scrollWidth} > ${metrics.clientWidth})`,
+        `${label}: desbordamiento horizontal a 360 px (${metrics.scrollWidth} > ${metrics.clientWidth}). Elementos: ${JSON.stringify(metrics.culprits)}`,
     ).toBeLessThanOrEqual(metrics.clientWidth + 2);
 }
 
