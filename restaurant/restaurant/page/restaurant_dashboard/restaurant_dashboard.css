@@ -45,6 +45,7 @@
 
 /* Cards */
 .rd-card {
+    min-width: 0;
     background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px;
     transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
@@ -98,8 +99,8 @@
 .rd-shortcut small { color: var(--text-muted); }
 
 /* Layout rows */
-.rd-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
-.rd-row-even { grid-template-columns: 1fr 1fr; }
+.rd-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.rd-row-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .rd-chart { min-height: 250px; }
 .rd-peak {
     flex: none; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; color: #fff;
@@ -160,7 +161,7 @@
 .rd-dot.is-cancelled { background: var(--rd-red); }
 
 /* Tables */
-.rd-table-wrap { overflow-x: auto; }
+.rd-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
 .rd-table { margin-bottom: 0; min-width: 480px; }
 .rd-table th { color: var(--rd-heading); font-size: 12px; background: var(--control-bg); }
 .rd-table td { vertical-align: middle !important; }
@@ -180,11 +181,14 @@
 @media (prefers-reduced-motion: reduce) {
     .rd-page *, .rd-page *::before { animation: none !important; transition: none !important; }
 }
-@media (max-width: 1200px) { .rd-row { grid-template-columns: 1fr; } }
+@media (max-width: 1200px) { .rd-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 768px) {
     .rd-kpis, .rd-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rd-row-even { grid-template-columns: 1fr; }
+    .rd-row-even { grid-template-columns: minmax(0, 1fr); }
     .rd-hero { padding: 20px; }
     .rd-hero-sales { text-align: left; }
 }
-@media (max-width: 480px) { .rd-kpis, .rd-shortcuts { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+    .rd-kpis, .rd-shortcuts { grid-template-columns: minmax(0, 1fr); }
+    .rd-card-head { flex-wrap: wrap; }
+}
