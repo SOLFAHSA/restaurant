@@ -1,7 +1,7 @@
 # Revisión de seguridad — Semanas 8 y 9
 
 **Proyecto:** Módulo Restaurante para Leaf ERP (Frappe v14, ERPNext v14 de Grintsys)
-**Alcance:** repositorio `SOLFAHSA/restaurant`, rama `feature/modulo-restaurante`, y la app en línea `https://demo.grintsys.com`
+**Alcance:** repositorio `SOLFAHSA/restaurant`, rama `feature/modulo-restaurante`, y la app en línea `https://leaf-dev.hsjddhn.com`
 **Fecha de la revisión:** 5 de diciembre de 2026 · **Segunda revisión:** 11 de diciembre de 2026 (fase 5 del orden del código, PR #127) · **Tercera:** 16 de diciembre · **Cuarta:** 17 de diciembre
 **Método:** revisión estática del código con scripts de solo lectura, pruebas automáticas y comprobación de la app en línea con peticiones HTTP normales. No se ejecutaron ataques.
 **Estado de evidencia:** VERIFIED = comprobado en código o ejecución; ANALYZED = inspeccionado pero con revisión manual pendiente; PENDING = trabajo abierto.
@@ -89,7 +89,7 @@
 - **Imágenes de publicidad** (17/12/2026): las tres imágenes de la pantalla del cliente pasan por la misma revisión (VERIFIED con `test_pos_profile_settings.py`).
 - **Tamaño máximo:** no se programó otra regla; se reutiliza la de Frappe, que limita el tamaño al guardar el archivo (`File.check_max_file_size`, 25 MB por defecto o el valor de «Configuración del sistema»).
 - **Decisión consciente:** no se obliga a que las imágenes sean privadas. Las fotos de áreas y el logo no son datos sensibles y forzarlo podría romper el logo en impresiones y páginas públicas.
-- **Política de privacidad** publicada en `/privacidad` (PR #83) y **token de propiedad** en `/verificacion.txt` (PR #82), ambos comprobados en `https://demo.grintsys.com` (VERIFIED).
+- **Política de privacidad** publicada en `/privacidad` (PR #83) y **token de propiedad** en `/verificacion.txt` (PR #82), ambos comprobados en `https://leaf-dev.hsjddhn.com` (VERIFIED).
 
 **Bitácora de auditoría.** El DocType `Restaurant Audit Log` registra quién hizo cada operación sensible (`pos_auth.py::log_restaurant_audit`) y no tiene permiso de escritura ni de borrado desde la app. Desde el 10/12/2026 una autorización de supervisor no se guarda si su registro falla, y los intentos rechazados o bloqueados se conservan aunque la petición se revierta (decisión 005, VERIFIED con `test_audit_log_policy`). La reimpresión de comandas exige la autorización en el servidor, no solo en la pantalla (VERIFIED con `test_kds`). 12 DocTypes del módulo tienen `track_changes` (VERIFIED en los JSON de los DocTypes).
 
@@ -98,7 +98,7 @@
 **Qué se revisó.** Cabeceras de seguridad de la app en línea, manejo de errores y configuración visible.
 
 **Qué se encontró.**
-- **La app en línea envía 4 cabeceras de seguridad** (VERIFIED el 5/12/2026 con una petición a `https://demo.grintsys.com/login`): `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: same-origin, strict-origin-when-cross-origin`. Las agrega el servidor web del despliegue de Grintsys, no la app: los ganchos `before_request` y `after_request` de `hooks.py` siguen comentados. La respuesta tarda menos de 1 segundo y usa HTTPS.
+- **La app en línea envía 4 cabeceras de seguridad** (VERIFIED el 5/12/2026 con una petición a `https://leaf-dev.hsjddhn.com/login`): `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: same-origin, strict-origin-when-cross-origin`. Las agrega el servidor web del despliegue de Grintsys, no la app: los ganchos `before_request` y `after_request` de `hooks.py` siguen comentados. La respuesta tarda menos de 1 segundo y usa HTTPS.
 - **No hay `Content-Security-Policy`** (VERIFIED). Es el hueco principal de esta amenaza.
 - **Errores al usuario:** no se encontró ningún `frappe.throw` ni `msgprint` que devuelva `str(e)` o un traceback (VERIFIED). Los errores internos se registran con `frappe.log_error` y el usuario recibe mensajes en español sin detalles.
 - **Error de la impresora de red (segunda revisión, VERIFIED):** si la impresora de red de una comanda fallaba, el POS recibía el texto del error del socket, que puede traer la IP y el puerto de la impresora.
@@ -144,6 +144,6 @@
 - SQL y secretos: `grep` sobre `db.sql(` (18 llamadas el 5/12; 13 el 11/12) y sobre `git ls-files` / `git log --diff-filter=A`.
 - Avisos del POS: `node --test restaurant/tests/ui/pos_messages.cjs` (el mismo comando que corre el CI).
 - Montos: lectura de las líneas citadas en la tabla de la sección 2.
-- Cabeceras: `curl -sI https://demo.grintsys.com/login`.
+- Cabeceras: `curl -sI https://leaf-dev.hsjddhn.com/login`.
 - Alertas de dependencias: API de GitHub (`/dependabot/alerts`).
 - Los scripts son de solo lectura y no modifican ningún dato ni archivo.

@@ -2,7 +2,7 @@
 
 Este manual explica, paso a paso, cómo usa el sistema cada persona del restaurante. Está escrito para quien atiende, cocina, cobra o administra, no para programadores. La parte técnica está en el [README](../README.md) y en los documentos de `docs/`.
 
-**Dirección del sistema:** https://demo.grintsys.com
+**Dirección del sistema:** https://leaf-dev.hsjddhn.com
 **Desarrollado por:** Juan Manuel Padilla, para Grintsys (LEAF ERP)
 
 ## Contenido
@@ -35,7 +35,7 @@ Cada persona solo ve la información de **su sucursal**. Si algo no aparece, lo 
 
 ### Entrar al sistema
 
-1. Abre https://demo.grintsys.com en el navegador del teléfono, la tablet o la computadora.
+1. Abre https://leaf-dev.hsjddhn.com en el navegador del teléfono, la tablet o la computadora.
 2. Pulsa **Iniciar sesión**.
 3. Escribe el correo y la contraseña que te dio el administrador y pulsa **Iniciar sesión**.
 

@@ -3,7 +3,7 @@
 **Qué es:** la explicación completa del módulo Restaurante de LEAF ERP v14: cómo está compuesto, cómo está construido y cómo funciona.
 **Autor:** Juan Manuel Padilla · Ingeniería en Informática, CEUTEC · Práctica profesional en Grintsys
 **Fecha:** 18 de diciembre de 2026 · **Base revisada:** rama `docs/manual-por-rol`, commit `eeb7f40`, más los cambios locales aún sin commit
-**Repositorio:** `https://github.com/SOLFAHSA/restaurant` · **App en línea:** `https://demo.grintsys.com/restaurant-welcome`
+**Repositorio:** `https://github.com/SOLFAHSA/restaurant` · **App en línea:** `https://leaf-dev.hsjddhn.com/restaurant-welcome`
 
 ## Cómo leer este documento
 
